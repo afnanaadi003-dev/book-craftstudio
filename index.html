@@ -1,0 +1,2905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BookCraft Studio — eBook Maker & Publishing Studio</title>
+
+  <!-- Google Fonts: Playfair Display, Merriweather, Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Merriweather:ital,wght@0,300;0,400;0,700;1,300;1,400&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            parchment: '#FAF6F0',
+            parchmentDark: '#EFE8DC',
+            espresso: '#2C1E16',
+            espressoLight: '#4A3528',
+            espressoMuted: '#7A6252',
+            gold: '#C59B27',
+            goldHover: '#B0881D',
+            goldSoft: '#F6EED5',
+            paper: '#FFFFFF'
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            serif: ['Merriweather', 'Georgia', 'serif'],
+            display: ['Playfair Display', 'Georgia', 'serif']
+          },
+          boxShadow: {
+            page: '0 10px 30px -5px rgba(44, 30, 22, 0.12), 0 4px 12px -2px rgba(44, 30, 22, 0.06)',
+            toolbar: '0 2px 10px rgba(44, 30, 22, 0.06)'
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons via CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- jsPDF via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- JSZip via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+  <style>
+    /* Custom scrollbar & tactile Book Keeping Ground styling */
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background-color: #FAF6F0;
+      color: #2C1E16;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Subtle dot/linen bookbinding texture */
+    .editor-desk {
+      background-color: #F3ECE1;
+      background-image: radial-gradient(rgba(44, 30, 22, 0.07) 1px, transparent 0);
+      background-size: 22px 22px;
+    }
+
+    /* Paper sheet styling */
+    .book-page {
+      background-color: #FFFFFF;
+      box-shadow: 0 12px 32px -6px rgba(44, 30, 22, 0.14), 0 3px 10px -2px rgba(44, 30, 22, 0.08);
+      border: 1px solid rgba(44, 30, 22, 0.08);
+      border-radius: 4px;
+      position: relative;
+      transition: font-size 0.2s ease, line-height 0.2s ease;
+    }
+
+    /* Rich editor editable surface */
+    .rich-editor {
+      outline: none;
+      min-height: 540px;
+      word-wrap: break-word;
+    }
+
+    .rich-editor:empty:before {
+      content: "Begin writing your chapter here, or use the AI Co-Author on the right to draft and refine...";
+      color: #9A8475;
+      font-style: italic;
+    }
+
+    /* Semantic book styles inside editor */
+    .rich-editor .book-title-mark {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 2.25rem;
+      font-weight: 700;
+      line-height: 1.2;
+      color: #2C1E16;
+      margin: 0.5rem 0 0.75rem 0;
+      letter-spacing: -0.01em;
+    }
+
+    .rich-editor .book-subtitle-mark {
+      font-family: 'Merriweather', Georgia, serif;
+      font-size: 1.2rem;
+      font-style: italic;
+      color: #6E5647;
+      margin: 0 0 1.5rem 0;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid #E7DDD0;
+    }
+
+    .rich-editor .chapter-title-mark {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 1.85rem;
+      font-weight: 700;
+      color: #2C1E16;
+      margin: 0.75rem 0 1.25rem 0;
+      padding-bottom: 0.5rem;
+      border-bottom: 2px solid #C59B27;
+      display: block;
+    }
+
+    .rich-editor h1 {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: #2C1E16;
+      margin: 1.5rem 0 0.75rem 0;
+    }
+
+    .rich-editor h2 {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: #3A271C;
+      margin: 1.25rem 0 0.6rem 0;
+    }
+
+    .rich-editor h3 {
+      font-family: 'Merriweather', Georgia, serif;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #4A3528;
+      margin: 1rem 0 0.5rem 0;
+    }
+
+    .rich-editor p {
+      margin: 0 0 0.95rem 0;
+    }
+
+    .rich-editor blockquote,
+    .rich-editor .blockquote-mark {
+      border-left: 3px solid #C59B27;
+      background-color: #FAF6F0;
+      padding: 0.75rem 1.15rem;
+      margin: 1.2rem 0;
+      font-style: italic;
+      color: #4A3528;
+      border-radius: 0 6px 6px 0;
+    }
+
+    .rich-editor .footnote-mark {
+      font-size: 0.82rem;
+      color: #6F594B;
+      background: #FAF6F0;
+      border-top: 1px dashed #D8C9B5;
+      padding: 0.45rem 0.75rem;
+      margin: 0.75rem 0;
+      border-radius: 4px;
+    }
+
+    .rich-editor .page-break-marker {
+      page-break-after: always;
+      break-after: page;
+      height: 28px;
+      margin: 1.5rem 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-top: 1.5px dashed #C59B27;
+      border-bottom: 1.5px dashed #C59B27;
+      background: #FFFDF7;
+      color: #9C7817;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      user-select: none;
+      border-radius: 4px;
+    }
+
+    /* Drop cap toggle class on editor */
+    .drop-cap-active .rich-editor > p:first-of-type::first-letter,
+    .drop-cap-active .rich-editor > .chapter-title-mark + p::first-letter {
+      float: left;
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 3.35rem;
+      line-height: 0.88;
+      padding-top: 4px;
+      padding-right: 8px;
+      padding-bottom: 2px;
+      color: #2C1E16;
+      font-weight: 700;
+    }
+
+    /* Inserted figures inside editor */
+    .rich-editor figure.book-figure {
+      margin: 1.25rem auto;
+      text-align: center;
+      max-width: 100%;
+      padding: 8px;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .rich-editor figure.book-figure:hover,
+    .rich-editor figure.book-figure.selected-figure {
+      border-color: #C59B27;
+      background: #FFFDF8;
+    }
+    .rich-editor figure.book-figure img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 4px;
+      box-shadow: 0 4px 12px rgba(44, 30, 22, 0.12);
+      display: inline-block;
+    }
+    .rich-editor figure.book-figure figcaption {
+      font-family: 'Inter', sans-serif;
+      font-size: 0.8rem;
+      color: #6F594B;
+      margin-top: 0.45rem;
+      font-style: italic;
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(44, 30, 22, 0.03);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(44, 30, 22, 0.2);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(44, 30, 22, 0.35);
+    }
+
+    /* Toast animation */
+    @keyframes slideUpToast {
+      from { transform: translateY(14px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .toast-enter {
+      animation: slideUpToast 0.22s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-parchment text-espresso selection:bg-gold/25 selection:text-espresso">
+
+  <!-- TOP HEADER & COLLAPSIBLE TOOLBAR -->
+  <header class="bg-espresso text-parchment border-b border-gold/30 shadow-toolbar z-30 shrink-0">
+    <!-- Top Brand & Mode Bar -->
+    <div class="px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-gold/20 border border-gold/50 flex items-center justify-center text-gold shrink-0">
+          <i data-lucide="book-open-check" class="w-4 h-4"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="font-display font-bold text-base sm:text-lg tracking-tight text-white truncate">BookCraft Studio</span>
+            <span id="saveStatusBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-900/60 text-emerald-200 border border-emerald-500/30 hidden sm:inline-flex items-center gap-1">
+              <i data-lucide="check" class="w-3 h-3"></i> Saved
+            </span>
+          </div>
+          <p class="text-[11px] text-parchment/70 truncate">Book Keeping Ground Publishing Suite</p>
+        </div>
+      </div>
+
+      <!-- Workspace Mode Switcher -->
+      <nav class="flex items-center bg-espressoLight/90 p-1 rounded-xl border border-gold/25 gap-1 overflow-x-auto max-w-full" aria-label="Workspace Modes">
+        <button id="modeEditorBtn" onclick="switchWorkspaceMode('editor')" class="mode-tab px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition bg-gold text-espresso font-semibold shadow-sm">
+          <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+          <span>Manuscript Editor</span>
+        </button>
+        <button id="modeCoverBtn" onclick="switchWorkspaceMode('cover')" class="mode-tab px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition text-parchment/85 hover:text-white hover:bg-espresso/60">
+          <i data-lucide="layout-template" class="w-3.5 h-3.5"></i>
+          <span>Cover Designer</span>
+        </button>
+        <button id="modeImgPdfBtn" onclick="switchWorkspaceMode('img2pdf')" class="mode-tab px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition text-parchment/85 hover:text-white hover:bg-espresso/60">
+          <i data-lucide="images" class="w-3.5 h-3.5"></i>
+          <span>Image → PDF</span>
+        </button>
+      </nav>
+
+      <!-- Right Action Controls -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button onclick="openExportModal()" class="px-3 py-1.5 rounded-lg bg-gold hover:bg-goldHover text-espresso font-semibold text-xs flex items-center gap-1.5 shadow transition cursor-pointer">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>Export Book</span>
+        </button>
+        <button onclick="toggleTopToolbar()" title="Collapse / Expand Formatting Toolbar" class="p-1.5 rounded-lg bg-espressoLight hover:bg-espresso/80 text-parchment/85 hover:text-white border border-gold/20 transition cursor-pointer">
+          <i id="toolbarToggleIcon" data-lucide="chevron-up" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Collapsible Formatting & Book Tools Bar -->
+    <div id="collapsibleToolbar" class="bg-parchment text-espresso border-t border-espresso/15 px-3 sm:px-5 py-2 flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs transition-all">
+      <!-- Book Metadata Quick Edit -->
+      <div class="flex items-center gap-1.5 bg-paper border border-espresso/15 rounded-lg px-2.5 py-1 shadow-2xs">
+        <i data-lucide="book" class="w-3.5 h-3.5 text-gold shrink-0"></i>
+        <input id="bookTitleInput" type="text" value="The Quiet Lantern of Oakhaven" onchange="updateBookMeta()" placeholder="Book Title..." class="bg-transparent font-display font-semibold text-xs text-espresso focus:outline-none w-36 sm:w-48" title="Book Title" />
+        <span class="text-espresso/25">|</span>
+        <input id="bookAuthorInput" type="text" value="Clara Hendrick" onchange="updateBookMeta()" placeholder="Author..." class="bg-transparent text-xs text-espressoMuted focus:outline-none w-24 sm:w-32" title="Author Name" />
+      </div>
+
+      <span class="h-5 w-px bg-espresso/15 mx-0.5 hidden md:inline-block"></span>
+
+      <!-- Semantic Block / Title Marking -->
+      <select id="semanticFormatSelect" onchange="applySemanticFormat(this.value)" title="Semantic Book Structure Tag" class="bg-paper border border-espresso/20 rounded-lg px-2 py-1.5 text-xs font-medium text-espresso focus:outline-none focus:border-gold cursor-pointer">
+        <option value="">Format / Role...</option>
+        <option value="book-title">Book Title</option>
+        <option value="book-subtitle">Subtitle</option>
+        <option value="chapter-title">Chapter Title</option>
+        <option value="h1">Heading 1 (H1)</option>
+        <option value="h2">Heading 2 (H2)</option>
+        <option value="h3">Heading 3 (H3)</option>
+        <option value="p">Body Text</option>
+        <option value="blockquote">Blockquote</option>
+        <option value="footnote">Footnote</option>
+      </select>
+
+      <!-- Font Family -->
+      <select id="fontFamilySelect" onchange="applyFontFamily(this.value)" title="Font Family" class="bg-paper border border-espresso/20 rounded-lg px-2 py-1.5 text-xs text-espresso focus:outline-none focus:border-gold cursor-pointer hidden sm:inline-block">
+        <option value="Merriweather, Georgia, serif">Merriweather (Serif)</option>
+        <option value="'Playfair Display', Georgia, serif">Playfair Display</option>
+        <option value="Inter, system-ui, sans-serif">Inter (Sans)</option>
+      </select>
+
+      <!-- Rich Text Inline Commands -->
+      <div class="flex items-center bg-paper border border-espresso/15 rounded-lg p-0.5 gap-0.5">
+        <button onclick="execCmd('undo')" title="Undo (Ctrl+Z)" class="p-1.5 rounded hover:bg-parchmentDark text-espresso cursor-pointer"><i data-lucide="undo-2" class="w-3.5 h-3.5"></i></button>
+        <button onclick="execCmd('redo')" title="Redo (Ctrl+Y)" class="p-1.5 rounded hover:bg-parchmentDark text-espresso cursor-pointer"><i data-lucide="redo-2" class="w-3.5 h-3.5"></i></button>
+        <span class="w-px h-4 bg-espresso/15 mx-0.5"></span>
+        <button onclick="execCmd('bold')" title="Bold" class="p-1.5 rounded hover:bg-parchmentDark text-espresso font-bold cursor-pointer"><i data-lucide="bold" class="w-3.5 h-3.5"></i></button>
+        <button onclick="execCmd('italic')" title="Italic" class="p-1.5 rounded hover:bg-parchmentDark text-espresso cursor-pointer"><i data-lucide="italic" class="w-3.5 h-3.5"></i></button>
+        <button onclick="execCmd('underline')" title="Underline" class="p-1.5 rounded hover:bg-parchmentDark text-espresso cursor-pointer"><i data-lucide="underline" class="w-3.5 h-3.5"></i></button>
+        <span class="w-px h-4 bg-espresso/15 mx-0.5"></span>
+        <button onclick="copySelection()" title="Copy" class="p-1.5 rounded hover:bg-parchmentDark text-espresso cursor-pointer"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+        <button onclick="cutSelection()" title="Cut" class="p-1.5 rounded hover:bg-parchmentDark text-espresso cursor-pointer"><i data-lucide="scissors" class="w-3.5 h-3.5"></i></button>
+        <button onclick="pastePlainText()" title="Paste Clean Formatting (Plain Text)" class="px-2 py-1 rounded hover:bg-parchmentDark text-espresso font-medium flex items-center gap-1 cursor-pointer">
+          <i data-lucide="clipboard-paste" class="w-3.5 h-3.5 text-gold"></i>
+          <span class="hidden xl:inline">Clean Paste</span>
+        </button>
+      </div>
+
+      <!-- Alignment & Spacing -->
+      <div class="flex items-center bg-paper border border-espresso/15 rounded-lg p-0.5 gap-0.5">
+        <button onclick="execCmd('justifyLeft')" title="Align Left" class="p-1.5 rounded hover:bg-parchmentDark text-espresso cursor-pointer"><i data-lucide="align-left" class="w-3.5 h-3.5"></i></button>
+        <button onclick="execCmd('justifyCenter')" title="Align Center" class="p-1.5 rounded hover:bg-parchmentDark text-espresso cursor-pointer"><i data-lucide="align-center" class="w-3.5 h-3.5"></i></button>
+        <button onclick="execCmd('justifyRight')" title="Align Right" class="p-1.5 rounded hover:bg-parchmentDark text-espresso cursor-pointer"><i data-lucide="align-right" class="w-3.5 h-3.5"></i></button>
+        <button onclick="execCmd('justifyFull')" title="Justify" class="p-1.5 rounded hover:bg-parchmentDark text-espresso cursor-pointer"><i data-lucide="align-justify" class="w-3.5 h-3.5"></i></button>
+      </div>
+
+      <select id="lineSpacingSelect" onchange="applyLineSpacing(this.value)" title="Line Spacing" class="bg-paper border border-espresso/20 rounded-lg px-2 py-1.5 text-xs text-espresso focus:outline-none focus:border-gold cursor-pointer">
+        <option value="1.5">1.5x Spacing</option>
+        <option value="1.75" selected>1.75x Book</option>
+        <option value="2.0">2.0x Double</option>
+        <option value="1.35">1.35x Compact</option>
+      </select>
+
+      <button id="dropCapBtn" onclick="toggleDropCap()" title="Toggle Chapter Drop Cap" class="px-2.5 py-1.5 rounded-lg bg-paper border border-espresso/20 hover:border-gold text-xs font-medium flex items-center gap-1 transition cursor-pointer">
+        <span class="font-display font-bold text-gold text-sm leading-none">A</span>
+        <span>Drop Cap</span>
+      </button>
+
+      <!-- Insert Image & Page Break -->
+      <label title="Insert Image into Chapter" class="px-2.5 py-1.5 rounded-lg bg-paper border border-espresso/20 hover:border-gold text-xs font-medium flex items-center gap-1 cursor-pointer transition">
+        <i data-lucide="image-plus" class="w-3.5 h-3.5 text-gold"></i>
+        <span>Image</span>
+        <input type="file" accept="image/*" onchange="handleInlineImageUpload(event)" class="hidden" />
+      </label>
+
+      <button onclick="insertPageBreak()" title="Insert Page Break" class="px-2.5 py-1.5 rounded-lg bg-paper border border-espresso/20 hover:border-gold text-xs font-medium flex items-center gap-1 transition cursor-pointer">
+        <i data-lucide="separator-horizontal" class="w-3.5 h-3.5 text-espressoMuted"></i>
+        <span>Page Break</span>
+      </button>
+
+      <button onclick="toggleFindReplaceBar()" title="Find & Replace (Ctrl+F)" class="px-2.5 py-1.5 rounded-lg bg-paper border border-espresso/20 hover:border-gold text-xs font-medium flex items-center gap-1 transition cursor-pointer">
+        <i data-lucide="search" class="w-3.5 h-3.5 text-espressoMuted"></i>
+        <span>Find</span>
+      </button>
+
+      <button onclick="toggleTimelinePanel()" title="Toggle Kindle-Style Visual Timeline" class="px-2.5 py-1.5 rounded-lg bg-goldSoft border border-gold/40 hover:bg-gold/25 text-espresso text-xs font-semibold flex items-center gap-1 transition cursor-pointer ml-auto">
+        <i data-lucide="film" class="w-3.5 h-3.5 text-gold"></i>
+        <span>Timeline</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MODE 1: 3-PANE MANUSCRIPT WORKSPACE                                    -->
+  <!-- ===================================================================== -->
+  <main id="workspaceEditor" class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+
+    <!-- 1. LEFT PANE: CHAPTERS, STATS & AUTO TABLE OF CONTENTS -->
+    <aside class="w-full lg:w-64 xl:w-72 bg-parchmentDark/60 border-b lg:border-b-0 lg:border-r border-espresso/15 flex flex-col shrink-0 max-h-[42vh] lg:max-h-none">
+      <!-- Stats Banner -->
+      <div class="p-3 bg-paper/80 border-b border-espresso/10 grid grid-cols-3 gap-2 text-center">
+        <div class="bg-parchment rounded-lg p-1.5 border border-espresso/10">
+          <div id="statWords" class="font-bold text-sm text-espresso">0</div>
+          <div class="text-[10px] uppercase tracking-wider text-espressoMuted">Words</div>
+        </div>
+        <div class="bg-parchment rounded-lg p-1.5 border border-espresso/10">
+          <div id="statPages" class="font-bold text-sm text-espresso">0</div>
+          <div class="text-[10px] uppercase tracking-wider text-espressoMuted">Est. Pages</div>
+        </div>
+        <div class="bg-parchment rounded-lg p-1.5 border border-espresso/10">
+          <div id="statChapters" class="font-bold text-sm text-gold">0</div>
+          <div class="text-[10px] uppercase tracking-wider text-espressoMuted">Chapters</div>
+        </div>
+      </div>
+
+      <!-- Left Sidebar Tabs: Chapters vs TOC -->
+      <div class="flex border-b border-espresso/15 bg-parchment/70 text-xs font-medium">
+        <button id="leftTabChapters" onclick="switchLeftTab('chapters')" class="flex-1 py-2 text-center border-b-2 border-gold text-espresso font-semibold cursor-pointer">
+          Chapters
+        </button>
+        <button id="leftTabToc" onclick="switchLeftTab('toc')" class="flex-1 py-2 text-center border-b-2 border-transparent text-espressoMuted hover:text-espresso cursor-pointer">
+          Table of Contents
+        </button>
+      </div>
+
+      <!-- Chapters List View -->
+      <div id="leftChaptersView" class="flex-1 overflow-y-auto p-2.5 space-y-1.5">
+        <div class="flex items-center justify-between px-1 mb-1">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-espressoMuted">Drag to Reorder</span>
+          <button onclick="addChapter()" class="px-2 py-1 rounded-md bg-espresso hover:bg-espressoLight text-parchment text-[11px] font-medium flex items-center gap-1 transition cursor-pointer">
+            <i data-lucide="plus" class="w-3 h-3"></i> Add Chapter
+          </button>
+        </div>
+        <div id="chapterListContainer" class="space-y-1.5"></div>
+      </div>
+
+      <!-- Auto-Generated Table of Contents View -->
+      <div id="leftTocView" class="flex-1 overflow-y-auto p-3 hidden">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-espressoMuted">Dynamic Contents</h3>
+          <button onclick="renderToc()" class="text-[11px] text-gold hover:underline cursor-pointer">Refresh</button>
+        </div>
+        <div id="tocContainer" class="space-y-1 text-xs"></div>
+      </div>
+
+      <!-- Cover Attachment Status Footer -->
+      <div id="coverStatusBar" class="p-2.5 bg-paper border-t border-espresso/15 flex items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2 min-w-0">
+          <div id="coverMiniThumb" class="w-7 h-9 rounded bg-espresso/10 border border-espresso/20 overflow-hidden flex items-center justify-center shrink-0">
+            <i data-lucide="image" class="w-3.5 h-3.5 text-espressoMuted"></i>
+          </div>
+          <div class="truncate">
+            <div class="font-semibold text-[11px] text-espresso truncate" id="coverStatusLabel">No Cover Attached</div>
+            <div class="text-[10px] text-espressoMuted">Frontispiece status</div>
+          </div>
+        </div>
+        <button onclick="switchWorkspaceMode('cover')" class="px-2 py-1 rounded bg-goldSoft hover:bg-gold/25 text-espresso font-semibold text-[11px] shrink-0 cursor-pointer">
+          Design
+        </button>
+      </div>
+    </aside>
+
+    <!-- 2. CENTER PANE: LIVE DOCUMENT CANVAS + FIND & REPLACE + TIMELINE -->
+    <section class="flex-1 flex flex-col min-w-0 min-h-0 editor-desk relative">
+
+      <!-- Find & Replace Bar (Hidden by default) -->
+      <div id="findReplaceBar" class="hidden bg-paper border-b border-espresso/20 px-4 py-2.5 flex flex-wrap items-center gap-2 text-xs shadow-sm z-20">
+        <div class="flex items-center gap-1.5 bg-parchment border border-espresso/20 rounded-lg px-2.5 py-1">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-espressoMuted"></i>
+          <input id="findInput" type="text" placeholder="Find text..." onkeydown="if(event.key==='Enter') findNext()" class="bg-transparent focus:outline-none w-36 sm:w-44 text-espresso" />
+        </div>
+        <div class="flex items-center gap-1.5 bg-parchment border border-espresso/20 rounded-lg px-2.5 py-1">
+          <i data-lucide="replace" class="w-3.5 h-3.5 text-gold"></i>
+          <input id="replaceInput" type="text" placeholder="Replace with..." class="bg-transparent focus:outline-none w-36 sm:w-44 text-espresso" />
+        </div>
+        <label class="flex items-center gap-1 text-espressoMuted cursor-pointer select-none">
+          <input id="findCaseSensitive" type="checkbox" class="rounded border-espresso/30 text-gold focus:ring-gold" />
+          <span>Match case</span>
+        </label>
+        <select id="findScopeSelect" class="bg-parchment border border-espresso/20 rounded-lg px-2 py-1 text-espresso">
+          <option value="chapter">Current Chapter</option>
+          <option value="book">Entire Book</option>
+        </select>
+        <button onclick="findNext()" class="px-2.5 py-1 rounded-lg bg-espresso text-parchment font-medium hover:bg-espressoLight cursor-pointer">Find Next</button>
+        <button onclick="replaceCurrentMatch()" class="px-2.5 py-1 rounded-lg bg-goldSoft border border-gold/40 text-espresso font-semibold hover:bg-gold/25 cursor-pointer">Replace</button>
+        <button onclick="replaceAllMatches()" class="px-2.5 py-1 rounded-lg bg-gold text-espresso font-semibold hover:bg-goldHover cursor-pointer">Replace All</button>
+        <span id="findResultCount" class="text-[11px] text-espressoMuted ml-1"></span>
+        <button onclick="toggleFindReplaceBar()" class="ml-auto p-1 rounded hover:bg-parchment text-espressoMuted cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <!-- Selected Image Floating Inspector Strip (Appears when an image inside chapter is clicked) -->
+      <div id="selectedImageBar" class="hidden bg-espresso text-parchment px-4 py-1.5 flex flex-wrap items-center gap-2 text-xs z-20 border-b border-gold/30">
+        <span class="font-semibold text-gold flex items-center gap-1"><i data-lucide="image" class="w-3.5 h-3.5"></i> Image Selected:</span>
+        <button onclick="resizeSelectedImage('35%')" class="px-2 py-0.5 rounded bg-espressoLight hover:bg-gold hover:text-espresso transition cursor-pointer">Small (35%)</button>
+        <button onclick="resizeSelectedImage('65%')" class="px-2 py-0.5 rounded bg-espressoLight hover:bg-gold hover:text-espresso transition cursor-pointer">Medium (65%)</button>
+        <button onclick="resizeSelectedImage('100%')" class="px-2 py-0.5 rounded bg-espressoLight hover:bg-gold hover:text-espresso transition cursor-pointer">Full (100%)</button>
+        <span class="h-4 w-px bg-parchment/20"></span>
+        <button onclick="alignSelectedImage('left')" class="px-2 py-0.5 rounded bg-espressoLight hover:bg-gold hover:text-espresso transition cursor-pointer">Left</button>
+        <button onclick="alignSelectedImage('center')" class="px-2 py-0.5 rounded bg-espressoLight hover:bg-gold hover:text-espresso transition cursor-pointer">Center</button>
+        <button onclick="alignSelectedImage('right')" class="px-2 py-0.5 rounded bg-espressoLight hover:bg-gold hover:text-espresso transition cursor-pointer">Right</button>
+        <button onclick="editSelectedImageCaption()" class="px-2 py-0.5 rounded bg-gold/20 text-gold hover:bg-gold hover:text-espresso transition cursor-pointer">Edit Caption</button>
+        <button onclick="deleteSelectedImage()" class="px-2 py-0.5 rounded bg-red-900/70 text-red-200 hover:bg-red-700 transition ml-auto cursor-pointer">Remove</button>
+      </div>
+
+      <!-- Scrollable Canvas Area -->
+      <div id="canvasScrollArea" ondragover="event.preventDefault()" ondrop="handleCanvasDrop(event)" class="flex-1 overflow-y-auto px-3 sm:px-8 py-6 flex flex-col items-center">
+
+        <!-- Optional Attached Front Cover Banner Preview at top of manuscript -->
+        <div id="attachedCoverBanner" class="hidden w-full max-w-[740px] mb-5 bg-paper border border-gold/40 rounded-xl p-3 shadow-sm flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <img id="attachedCoverPreviewImg" src="" alt="Attached Cover" class="w-12 h-16 object-cover rounded shadow border border-espresso/15" />
+            <div>
+              <div class="text-xs font-bold text-espresso flex items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-full bg-goldSoft text-espresso text-[10px] border border-gold/40">Page 1 • Front Cover Attached</span>
+              </div>
+              <p class="text-[11px] text-espressoMuted mt-0.5">Included automatically as the opening cover in PDF & EPUB exports.</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="switchWorkspaceMode('cover')" class="px-2.5 py-1 rounded-lg bg-parchment hover:bg-parchmentDark border border-espresso/15 text-xs font-medium cursor-pointer">Edit Cover</button>
+            <button onclick="detachCover()" class="px-2.5 py-1 rounded-lg text-red-700 hover:bg-red-50 text-xs font-medium cursor-pointer">Detach</button>
+          </div>
+        </div>
+
+        <!-- Crisp Paper-White Book Sheet -->
+        <div id="bookPageSheet" class="book-page w-full max-w-[740px] px-6 sm:px-14 py-8 sm:py-12">
+          <!-- Running Header -->
+          <div class="flex items-center justify-between text-[11px] text-espressoMuted/75 border-b border-espresso/10 pb-2 mb-6 select-none font-sans">
+            <span id="runningHeaderTitle" class="truncate max-w-[60%] italic">The Quiet Lantern of Oakhaven</span>
+            <span id="runningHeaderChapter" class="truncate max-w-[38%] font-medium">Chapter 1</span>
+          </div>
+
+          <!-- Editable Rich Text Chapter Surface -->
+          <div id="chapterEditor" contenteditable="true" oninput="onEditorInput()" onkeyup="captureSelection()" onmouseup="handleEditorMouseUp()" class="rich-editor font-serif text-[16.5px] leading-[1.75] text-espresso"></div>
+
+          <!-- Running Footer -->
+          <div class="flex items-center justify-between text-[11px] text-espressoMuted/75 border-t border-espresso/10 pt-3 mt-10 select-none font-sans">
+            <span id="runningFooterAuthor">By Clara Hendrick</span>
+            <span id="runningFooterPage">Chapter <span id="activeChapterNumLabel">1</span></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- TOGGLEABLE KINDLE-STYLE VISUAL TIMELINE / STORYBOARD -->
+      <div id="kindleTimelinePanel" class="bg-parchment border-t border-espresso/20 shadow-lg z-20 shrink-0">
+        <div class="px-4 py-2 bg-parchmentDark/80 border-b border-espresso/10 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <i data-lucide="film" class="w-4 h-4 text-gold"></i>
+            <span class="text-xs font-bold uppercase tracking-wider text-espresso">Kindle-Style Book Timeline & Storyboard</span>
+            <span class="text-[11px] text-espressoMuted hidden sm:inline">— Click any card to jump; drag cards to sequence chapters</span>
+          </div>
+          <button onclick="toggleTimelinePanel()" class="p-1 rounded hover:bg-parchment text-espressoMuted cursor-pointer">
+            <i data-lucide="chevron-down" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <div id="timelineCardsContainer" class="p-3 flex items-stretch gap-3 overflow-x-auto min-h-[126px]"></div>
+      </div>
+    </section>
+
+    <!-- 3. RIGHT PANE: AI CO-AUTHOR & DESIGN ASSISTANT -->
+    <aside class="w-full lg:w-80 xl:w-96 bg-paper border-t lg:border-t-0 lg:border-l border-espresso/15 flex flex-col shrink-0 max-h-[48vh] lg:max-h-none">
+      <!-- AI Header & API Key Toggle -->
+      <div class="p-3 bg-espresso text-parchment flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded-lg bg-gold/20 border border-gold/50 flex items-center justify-center text-gold">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h2 class="font-display font-bold text-sm leading-tight">AI Co-Author & Designer</h2>
+            <p class="text-[10px] text-parchment/70">Prose assistant + live design commands</p>
+          </div>
+        </div>
+        <button onclick="toggleApiKeyDrawer()" title="Configure Gemini API Key" class="px-2 py-1 rounded bg-espressoLight hover:bg-gold hover:text-espresso text-[11px] font-medium flex items-center gap-1 transition cursor-pointer">
+          <i data-lucide="key-round" class="w-3 h-3"></i>
+          <span id="apiKeyStatusText">Demo AI</span>
+        </button>
+      </div>
+
+      <!-- Optional Gemini API Key Drawer -->
+      <div id="apiKeyDrawer" class="hidden p-3 bg-parchment border-b border-espresso/15 text-xs space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="font-semibold text-espresso">Gemini API Key (Optional)</span>
+          <span class="text-[10px] text-espressoMuted">Uses gemini-3-flash-preview</span>
+        </div>
+        <div class="flex gap-1.5">
+          <input id="geminiApiKeyInput" type="password" placeholder="Paste Gemini API key or leave blank for Studio Engine..." class="flex-1 bg-paper border border-espresso/20 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-gold" />
+          <button onclick="saveApiKey()" class="px-3 py-1.5 rounded-lg bg-gold text-espresso font-semibold hover:bg-goldHover cursor-pointer">Save</button>
+        </div>
+        <p class="text-[10px] text-espressoMuted">Without an API key, BookCraft's built-in Co-Author & Design Engine still drafts scenes, rewrites prose, and executes design commands locally.</p>
+      </div>
+
+      <!-- Selected Text Context Pill -->
+      <div id="aiSelectionContext" class="px-3 py-1.5 bg-parchmentDark/60 border-b border-espresso/10 text-[11px] flex items-center justify-between gap-2">
+        <div class="truncate text-espressoMuted">
+          <span class="font-semibold text-espresso">Context:</span>
+          <span id="selectedTextPreview">No text highlighted (using current chapter)</span>
+        </div>
+        <button onclick="clearCapturedSelection()" class="text-[10px] text-gold hover:underline shrink-0 cursor-pointer">Clear</button>
+      </div>
+
+      <!-- Quick Context & Design Chips -->
+      <div class="p-2.5 bg-parchment/60 border-b border-espresso/10 flex flex-wrap gap-1.5 text-[11px]">
+        <button onclick="runQuickAiAction('rewrite')" class="px-2 py-1 rounded-md bg-paper border border-espresso/15 hover:border-gold font-medium cursor-pointer">Rewrite</button>
+        <button onclick="runQuickAiAction('expand')" class="px-2 py-1 rounded-md bg-paper border border-espresso/15 hover:border-gold font-medium cursor-pointer">Expand</button>
+        <button onclick="runQuickAiAction('summarize')" class="px-2 py-1 rounded-md bg-paper border border-espresso/15 hover:border-gold font-medium cursor-pointer">Summarize</button>
+        <button onclick="runQuickAiAction('grammar')" class="px-2 py-1 rounded-md bg-paper border border-espresso/15 hover:border-gold font-medium cursor-pointer">Polish Tone</button>
+        <button onclick="runQuickAiAction('outline')" class="px-2 py-1 rounded-md bg-paper border border-espresso/15 hover:border-gold font-medium cursor-pointer">Chapter Outline</button>
+        <button onclick="runQuickAiAction('new-section')" class="px-2 py-1 rounded-md bg-goldSoft border border-gold/40 hover:bg-gold/25 font-semibold text-espresso cursor-pointer">+ Write Section</button>
+      </div>
+
+      <!-- Natural Language Design Command Quick Pills -->
+      <div class="px-2.5 py-1.5 bg-parchmentDark/35 border-b border-espresso/10 flex items-center gap-1.5 overflow-x-auto text-[10px]">
+        <span class="font-bold uppercase tracking-wider text-gold shrink-0">Design Cmds:</span>
+        <button onclick="sendAiPrompt('Change body font size to 19px')" class="px-2 py-0.5 rounded-full bg-paper border border-espresso/15 hover:border-gold whitespace-nowrap cursor-pointer">19px Body Font</button>
+        <button onclick="sendAiPrompt('Switch chapter headings to classic serif')" class="px-2 py-0.5 rounded-full bg-paper border border-espresso/15 hover:border-gold whitespace-nowrap cursor-pointer">Classic Serif Headings</button>
+        <button onclick="sendAiPrompt('Apply a minimalist dark theme to the cover')" class="px-2 py-0.5 rounded-full bg-paper border border-espresso/15 hover:border-gold whitespace-nowrap cursor-pointer">Minimalist Dark Cover</button>
+      </div>
+
+      <!-- Chat Message History -->
+      <div id="aiChatMessages" class="flex-1 overflow-y-auto p-3 space-y-3 bg-parchment/30"></div>
+
+      <!-- Chat Composer -->
+      <div class="p-2.5 bg-paper border-t border-espresso/15">
+        <div class="flex items-end gap-1.5">
+          <textarea id="aiChatInput" rows="2" placeholder="Ask to write/edit prose, or say 'Apply a minimalist dark theme to the cover'..." onkeydown="if(event.key==='Enter' && !event.shiftKey){ event.preventDefault(); handleAiChatSubmit(); }" class="flex-1 bg-parchment border border-espresso/20 rounded-xl px-3 py-2 text-xs text-espresso focus:outline-none focus:border-gold resize-none"></textarea>
+          <button id="aiSendBtn" onclick="handleAiChatSubmit()" class="px-3.5 py-2.5 rounded-xl bg-espresso hover:bg-espressoLight text-gold font-semibold text-xs flex items-center justify-center transition cursor-pointer h-[52px]">
+            <i data-lucide="send" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- MODE 2: DEDICATED COVER DESIGNER STUDIO                               -->
+  <!-- ===================================================================== -->
+  <section id="workspaceCover" class="hidden flex-1 overflow-y-auto editor-desk p-4 sm:p-6">
+    <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Left Controls: Templates, Front/Back, Typography, Spine Calculator -->
+      <div class="lg:col-span-5 bg-paper rounded-2xl border border-espresso/15 shadow-sm p-4 sm:p-5 space-y-4 text-xs">
+        <div class="flex items-center justify-between border-b border-espresso/10 pb-3">
+          <div>
+            <h2 class="font-display font-bold text-lg text-espresso">Cover Designer Studio</h2>
+            <p class="text-espressoMuted text-[11px]">Front & back cover with live spine calculator</p>
+          </div>
+          <div class="flex bg-parchment rounded-lg p-0.5 border border-espresso/15">
+            <button id="coverSideFrontBtn" onclick="setCoverSide('front')" class="px-3 py-1 rounded-md font-semibold bg-espresso text-parchment cursor-pointer">Front</button>
+            <button id="coverSideBackBtn" onclick="setCoverSide('back')" class="px-3 py-1 rounded-md font-medium text-espressoMuted cursor-pointer">Back</button>
+          </div>
+        </div>
+
+        <!-- Genre Templates -->
+        <div>
+          <label class="block font-semibold text-espresso mb-1.5">Genre & Aesthetic Templates</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="applyCoverTemplate('literary-gold')" class="p-2 rounded-xl border border-espresso/15 hover:border-gold text-left bg-parchment/50 cursor-pointer">
+              <div class="font-semibold text-espresso">Literary Gold</div>
+              <div class="text-[10px] text-espressoMuted">Deep espresso & gold foil</div>
+            </button>
+            <button onclick="applyCoverTemplate('minimalist-dark')" class="p-2 rounded-xl border border-espresso/15 hover:border-gold text-left bg-parchment/50 cursor-pointer">
+              <div class="font-semibold text-espresso">Minimalist Dark</div>
+              <div class="text-[10px] text-espressoMuted">Obsidian, crisp ivory & serif</div>
+            </button>
+            <button onclick="applyCoverTemplate('botanical-cream')" class="p-2 rounded-xl border border-espresso/15 hover:border-gold text-left bg-parchment/50 cursor-pointer">
+              <div class="font-semibold text-espresso">Botanical Parchment</div>
+              <div class="text-[10px] text-espressoMuted">Warm cream & forest sage</div>
+            </button>
+            <button onclick="applyCoverTemplate('crimson-thriller')" class="p-2 rounded-xl border border-espresso/15 hover:border-gold text-left bg-parchment/50 cursor-pointer">
+              <div class="font-semibold text-espresso">Crimson Mystery</div>
+              <div class="text-[10px] text-espressoMuted">Burgundy, charcoal & brass</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Cover Text & Colors -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold mb-1">Cover Title</label>
+            <input id="coverTitleInput" type="text" oninput="syncCoverFromInputs()" class="w-full bg-parchment border border-espresso/20 rounded-lg px-2.5 py-1.5" />
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Author Name</label>
+            <input id="coverAuthorInput" type="text" oninput="syncCoverFromInputs()" class="w-full bg-parchment border border-espresso/20 rounded-lg px-2.5 py-1.5" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-semibold mb-1">Tagline / Back Cover Blurb</label>
+          <textarea id="coverBlurbInput" rows="3" oninput="syncCoverFromInputs()" class="w-full bg-parchment border border-espresso/20 rounded-lg px-2.5 py-1.5 resize-none"></textarea>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block font-semibold mb-1">Bg Start</label>
+            <input id="coverBgStart" type="color" onchange="syncCoverFromInputs()" class="w-full h-8 rounded cursor-pointer" />
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Bg End</label>
+            <input id="coverBgEnd" type="color" onchange="syncCoverFromInputs()" class="w-full h-8 rounded cursor-pointer" />
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Accent</label>
+            <input id="coverAccentColor" type="color" onchange="syncCoverFromInputs()" class="w-full h-8 rounded cursor-pointer" />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2">
+          <label class="flex-1 px-3 py-2 rounded-lg bg-parchment border border-espresso/20 hover:border-gold font-medium flex items-center justify-center gap-1.5 cursor-pointer">
+            <i data-lucide="upload" class="w-3.5 h-3.5 text-gold"></i>
+            <span>Upload Cover Art</span>
+            <input type="file" accept="image/*" onchange="handleCoverArtUpload(event)" class="hidden" />
+          </label>
+          <button onclick="clearCoverArt()" class="px-3 py-2 rounded-lg border border-espresso/20 hover:bg-parchment text-espressoMuted cursor-pointer">Clear Art</button>
+        </div>
+
+        <!-- Spine Width Calculator -->
+        <div class="p-3 rounded-xl bg-parchment border border-espresso/15 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-espresso flex items-center gap-1.5"><i data-lucide="ruler" class="w-3.5 h-3.5 text-gold"></i> Spine Width Calculator</span>
+            <span id="spineWidthBadge" class="px-2 py-0.5 rounded-full bg-goldSoft text-espresso font-bold border border-gold/40">0.42 in</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[10px] text-espressoMuted block">Page Count</label>
+              <input id="spinePageCount" type="number" min="20" max="1500" value="180" oninput="calculateSpineWidth()" class="w-full bg-paper border border-espresso/20 rounded px-2 py-1" />
+            </div>
+            <div>
+              <label class="text-[10px] text-espressoMuted block">Paper Stock</label>
+              <select id="spinePaperStock" onchange="calculateSpineWidth()" class="w-full bg-paper border border-espresso/20 rounded px-2 py-1">
+                <option value="0.00225">Cream 60lb (0.00225")</option>
+                <option value="0.0025" selected>White 50lb (0.0025")</option>
+                <option value="0.0032">Glossy Art (0.0032")</option>
+              </select>
+            </div>
+          </div>
+          <p id="spineCalculationText" class="text-[11px] text-espressoMuted">Estimated spine: 0.45 in (11.4 mm) for 180 pages.</p>
+        </div>
+
+        <!-- Attach Cover Button -->
+        <button onclick="attachCoverAsFirstPage()" class="w-full py-2.5 rounded-xl bg-gold hover:bg-goldHover text-espresso font-bold text-xs flex items-center justify-center gap-2 shadow transition cursor-pointer">
+          <i data-lucide="bookmark-check" class="w-4 h-4"></i>
+          <span>Attach Cover as First Page of eBook</span>
+        </button>
+      </div>
+
+      <!-- Right Live Cover Canvas Preview -->
+      <div class="lg:col-span-7 flex flex-col items-center justify-center bg-paper/60 rounded-2xl border border-espresso/15 p-6">
+        <div class="text-xs text-espressoMuted mb-3 flex items-center gap-2">
+          <span class="font-semibold text-espresso" id="coverPreviewSideLabel">FRONT COVER PREVIEW</span>
+          <span>•</span>
+          <span>Print Ratio 6" × 9"</span>
+        </div>
+        <canvas id="coverCanvas" width="480" height="720" class="max-w-full h-auto rounded-lg shadow-page border border-espresso/20 bg-white"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- MODE 3: DEDICATED IMAGE-TO-PDF CONVERTER                              -->
+  <!-- ===================================================================== -->
+  <section id="workspaceImg2Pdf" class="hidden flex-1 overflow-y-auto editor-desk p-4 sm:p-6">
+    <div class="max-w-5xl mx-auto bg-paper rounded-2xl border border-espresso/15 shadow-sm p-5 sm:p-7 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-espresso/10 pb-4">
+        <div>
+          <h2 class="font-display font-bold text-xl text-espresso">Image-to-PDF Book & Photo Studio</h2>
+          <p class="text-xs text-espressoMuted">Upload JPG/PNG pages, drag to reorder sequence, and compile into a clean PDF book.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <label class="px-4 py-2 rounded-xl bg-parchment border border-espresso/20 hover:border-gold text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="folder-plus" class="w-4 h-4 text-gold"></i>
+            <span>Select Images</span>
+            <input type="file" accept="image/jpeg,image/png,image/webp" multiple onchange="handleImgToPdfUpload(event)" class="hidden" />
+          </label>
+          <button onclick="generatePdfFromImages()" class="px-4 py-2 rounded-xl bg-espresso hover:bg-espressoLight text-parchment text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="file-down" class="w-4 h-4 text-gold"></i>
+            <span>Compile & Download PDF</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- PDF Layout Options -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-parchment p-3.5 rounded-xl border border-espresso/10">
+        <div>
+          <label class="block font-semibold mb-1">Page Size</label>
+          <select id="imgPdfPageSize" class="w-full bg-paper border border-espresso/20 rounded-lg px-2.5 py-1.5">
+            <option value="a4">A4 (210 × 297 mm)</option>
+            <option value="letter">US Letter (8.5 × 11 in)</option>
+            <option value="6x9">Book 6" × 9"</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">Page Margin (mm)</label>
+          <select id="imgPdfMargin" class="w-full bg-paper border border-espresso/20 rounded-lg px-2.5 py-1.5">
+            <option value="0">Full Bleed (0 mm)</option>
+            <option value="10" selected>Standard (10 mm)</option>
+            <option value="20">Gallery (20 mm)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">Image Fit Mode</label>
+          <select id="imgPdfFit" class="w-full bg-paper border border-espresso/20 rounded-lg px-2.5 py-1.5">
+            <option value="contain" selected>Fit Inside Margins (Aspect Safe)</option>
+            <option value="fill">Fill Page Area</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Reorderable Image Grid -->
+      <div id="img2PdfGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 min-h-[200px]"></div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- MULTI-FORMAT EXPORT MODAL (PDF, EPUB, HTML, DOCX)                     -->
+  <!-- ===================================================================== -->
+  <div id="exportModal" class="fixed inset-0 bg-espresso/60 backdrop-blur-xs hidden items-center justify-center p-4 z-50">
+    <div class="bg-paper rounded-2xl border border-gold/40 shadow-2xl max-w-lg w-full p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-espresso/10 pb-3">
+        <div>
+          <h3 class="font-display font-bold text-lg text-espresso">Multi-Format Publishing Export</h3>
+          <p class="text-xs text-espressoMuted">Print-ready PDF, EPUB eBook, HTML, or Word (.DOCX)</p>
+        </div>
+        <button onclick="closeExportModal()" class="p-1.5 rounded-lg hover:bg-parchment text-espressoMuted cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div>
+          <label class="block font-semibold mb-1">PDF Trim Size</label>
+          <select id="exportPdfSize" class="w-full bg-parchment border border-espresso/20 rounded-lg px-2.5 py-1.5">
+            <option value="6x9" selected>Trade Book 6" × 9"</option>
+            <option value="a5">A5 Digest (148 × 210 mm)</option>
+            <option value="a4">A4 (210 × 297 mm)</option>
+            <option value="letter">US Letter (8.5 × 11 in)</option>
+          </select>
+        </div>
+        <div class="flex items-end pb-1">
+          <label class="flex items-center gap-2 cursor-pointer font-medium text-espresso">
+            <input id="exportIncludeToc" type="checkbox" checked class="rounded border-espresso/30 text-gold" />
+            <span>Include Auto Table of Contents</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+        <button onclick="exportPrintPdf()" class="p-3.5 rounded-xl border border-espresso/15 hover:border-gold bg-parchment/60 hover:bg-goldSoft/60 text-left transition cursor-pointer group">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-bold text-sm text-espresso">Print-Ready PDF</span>
+            <i data-lucide="printer" class="w-4 h-4 text-gold"></i>
+          </div>
+          <p class="text-[11px] text-espressoMuted">Selectable text, cover, TOC, running headers & page numbers.</p>
+        </button>
+
+        <button onclick="exportEpub()" class="p-3.5 rounded-xl border border-espresso/15 hover:border-gold bg-parchment/60 hover:bg-goldSoft/60 text-left transition cursor-pointer group">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-bold text-sm text-espresso">.EPUB eBook</span>
+            <i data-lucide="book-marked" class="w-4 h-4 text-gold"></i>
+          </div>
+          <p class="text-[11px] text-espressoMuted">Packaged with mimetype, container.xml, OPF, nav & chapters.</p>
+        </button>
+
+        <button onclick="exportHtmlBook()" class="p-3.5 rounded-xl border border-espresso/15 hover:border-gold bg-parchment/60 hover:bg-goldSoft/60 text-left transition cursor-pointer group">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-bold text-sm text-espresso">.HTML Web Book</span>
+            <i data-lucide="code-2" class="w-4 h-4 text-gold"></i>
+          </div>
+          <p class="text-[11px] text-espressoMuted">Clean standalone HTML5 book with embedded typography & TOC.</p>
+        </button>
+
+        <button onclick="exportDocxBook()" class="p-3.5 rounded-xl border border-espresso/15 hover:border-gold bg-parchment/60 hover:bg-goldSoft/60 text-left transition cursor-pointer group">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-bold text-sm text-espresso">.DOCX (Word)</span>
+            <i data-lucide="file-type-2" class="w-4 h-4 text-gold"></i>
+          </div>
+          <p class="text-[11px] text-espressoMuted">Microsoft Word compatible document with headings & styling.</p>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION JAVASCRIPT                                                -->
+  <!-- ===================================================================== -->
+  <script>
+    const STORAGE_KEY = 'bookcraft_studio_project_v1';
+    const API_KEY_STORAGE = 'bookcraft_gemini_api_key';
+
+    // Default sample book pre-loaded on first visit
+    const DEFAULT_PROJECT = {
+      title: 'The Quiet Lantern of Oakhaven',
+      author: 'Clara Hendrick',
+      fontFamily: 'Merriweather, Georgia, serif',
+      lineHeight: '1.75',
+      bodyFontSize: 16.5,
+      dropCap: true,
+      activeChapterId: 'ch-1',
+      cover: {
+        attached: false,
+        side: 'front',
+        title: 'The Quiet Lantern of Oakhaven',
+        author: 'Clara Hendrick',
+        blurb: 'At the edge of the whispering pine ridge, a lighthouse keeper uncovers a ledger of forgotten letters that rewrite a century-old harbor mystery.',
+        bgStart: '#2C1E16',
+        bgEnd: '#140D09',
+        accent: '#C59B27',
+        artDataUrl: null,
+        spinePages: 180,
+        paperFactor: 0.0025
+      },
+      chapters: [
+        {
+          id: 'ch-1',
+          title: 'Chapter 1: Fog Over the Breakwater',
+          html: `
+            <h1 class="book-title-mark">The Quiet Lantern of Oakhaven</h1>
+            <p class="book-subtitle-mark">A Chronicle of Tides, Letters, and Memory</p>
+            <h2 class="chapter-title-mark">Chapter 1: Fog Over the Breakwater</h2>
+            <p>Autumn arrived in Oakhaven not with a sudden gale, but with a slow silver tide that crept beneath the wooden pilings before dawn. When Rowan lit the brass oil lamp at four in the morning, the harbor bells were already muttering through a wall of sea mist.</p>
+            <p>For twelve years the stone tower had stood as a punctuation mark between the mainland orchard roads and the open Atlantic. Few visitors climbed the spiral iron stairs after September, yet every week the mail skiff brought parcels addressed to the previous keeper.</p>
+            <blockquote class="blockquote-mark">"A light does not command the ships to turn; it simply reminds them where the shoals begin."</blockquote>
+            <p class="footnote-mark">1. Historical harbor logs of Oakhaven, 1912–1938, held at the Maritime Archive.</p>
+          `
+        },
+        {
+          id: 'ch-2',
+          title: 'Chapter 2: The Cedar Chest in the Loft',
+          html: `
+            <h2 class="chapter-title-mark">Chapter 2: The Cedar Chest in the Loft</h2>
+            <p> beneath the eaves of the keeper's cottage sat a cedar chest bound in oxidized copper. Its lock had yielded only after two drops of walnut oil and a patient turn of an iron key found tucked inside a hollowed tide table.</p>
+            <h3>What the Tide Table Revealed</h3>
+            <p>Inside lay bundles of cream vellum tied with faded green ribbon. Each envelope carried a postmark from a coastal village that no longer appeared on modern charts.</p>
+            <p>Rowan spread the first sheet beside the hearth, listening to the kettle hum as rain tapped a steady rhythm against the dormer glass.</p>
+          `
+        },
+        {
+          id: 'ch-3',
+          title: 'Chapter 3: Signals Across the Cove',
+          html: `
+            <h2 class="chapter-title-mark">Chapter 3: Signals Across the Cove</h2>
+            <p>By dusk the fog lifted just enough to reveal the amber eye of the south jetty. Across the water, a single lantern blinked twice—a deliberate rhythm that matched the cipher scribbled in the margin of the third letter.</p>
+            <p>Rowan picked up a fresh fountain pen, dipped it into dark sepia ink, and began a reply that would carry across the cove before midnight.</p>
+          `
+        }
+      ],
+      img2PdfPages: []
+    };
+
+    let state = loadProjectState();
+    let capturedSelectionText = '';
+    let selectedFigureEl = null;
+    let draggedChapterId = null;
+    let draggedImgPdfIdx = null;
+    let lastFindMatches = [];
+    let currentMatchIndex = -1;
+    let chatHistory = [];
+
+    // -----------------------------------------------------------------------
+    // INITIALIZATION & PERSISTENCE (localStorage + IndexedDB helper)
+    // -----------------------------------------------------------------------
+    function loadProjectState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_PROJECT);
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(DEFAULT_PROJECT),
+          ...parsed,
+          cover: { ...structuredClone(DEFAULT_PROJECT.cover), ...(parsed.cover || {}) },
+          chapters: Array.isArray(parsed.chapters) && parsed.chapters.length ? parsed.chapters : structuredClone(DEFAULT_PROJECT.chapters),
+          img2PdfPages: Array.isArray(parsed.img2PdfPages) ? parsed.img2PdfPages : []
+        };
+      } catch (err) {
+        return structuredClone(DEFAULT_PROJECT);
+      }
+    }
+
+    // IndexedDB helper for large binary/image assets alongside localStorage
+    function saveBinaryAssetToIndexedDB(key, dataUrl) {
+      try {
+        if (!('indexedDB' in window)) return;
+        const req = indexedDB.open('BookCraftAssetDB', 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('assets')) {
+            db.createObjectStore('assets');
+          }
+        };
+        req.onsuccess = (e) => {
+          const db = e.target.result;
+          const tx = db.transaction('assets', 'readwrite');
+          tx.objectStore('assets').put({ dataUrl, updatedAt: Date.now() }, key);
+        };
+      } catch (_) {
+        // Ignore storage quota issues gracefully
+      }
+    }
+
+    let saveTimeout = null;
+    function saveProjectState(immediate = false) {
+      const persistNow = () => {
+        try {
+          syncCurrentEditorToActiveChapter();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          if (state.cover?.artDataUrl) {
+            saveBinaryAssetToIndexedDB('cover_art', state.cover.artDataUrl);
+          }
+          const badge = document.getElementById('saveStatusBadge');
+          if (badge) {
+            badge.classList.remove('hidden');
+            badge.innerHTML = `<i data-lucide="check" class="w-3 h-3"></i> Saved`;
+            lucide.createIcons();
+          }
+        } catch (err) {
+          showToast('Auto-save notice: Large images stored in session.', 'info');
+        }
+      };
+
+      if (immediate) {
+        persistNow();
+      } else {
+        clearTimeout(saveTimeout);
+        saveTimeout = setTimeout(persistNow, 350);
+      }
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const borderClass = type === 'error' ? 'border-red-400 bg-red-950 text-red-100' : 'border-gold/50 bg-espresso text-parchment';
+      el.className = `toast-enter pointer-events-auto px-4 py-2.5 rounded-xl border ${borderClass} shadow-lg text-xs font-medium flex items-center gap-2 max-w-sm`;
+      el.innerHTML = `<i data-lucide="${type === 'error' ? 'alert-circle' : 'sparkles'}" class="w-4 h-4 text-gold shrink-0"></i><span>${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+      lucide.createIcons();
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 2800);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // -----------------------------------------------------------------------
+    // WORKSPACE MODES & COLLAPSIBLE TOOLBAR
+    // -----------------------------------------------------------------------
+    function switchWorkspaceMode(mode) {
+      const editorEl = document.getElementById('workspaceEditor');
+      const coverEl = document.getElementById('workspaceCover');
+      const imgPdfEl = document.getElementById('workspaceImg2Pdf');
+
+      editorEl.classList.toggle('hidden', mode !== 'editor');
+      coverEl.classList.toggle('hidden', mode !== 'cover');
+      imgPdfEl.classList.toggle('hidden', mode !== 'img2pdf');
+
+      const map = {
+        editor: 'modeEditorBtn',
+        cover: 'modeCoverBtn',
+        img2pdf: 'modeImgPdfBtn'
+      };
+
+      document.querySelectorAll('.mode-tab').forEach((btn) => {
+        btn.className = 'mode-tab px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition text-parchment/85 hover:text-white hover:bg-espresso/60 cursor-pointer';
+      });
+      const activeBtn = document.getElementById(map[mode]);
+      if (activeBtn) {
+        activeBtn.className = 'mode-tab px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition bg-gold text-espresso shadow-sm cursor-pointer';
+      }
+
+      if (mode === 'cover') {
+        syncCoverInputsFromState();
+        calculateSpineWidth();
+        renderCoverCanvas();
+      } else if (mode === 'img2pdf') {
+        renderImg2PdfGrid();
+      } else {
+        renderAll();
+      }
+      lucide.createIcons();
+    }
+
+    function toggleTopToolbar() {
+      const bar = document.getElementById('collapsibleToolbar');
+      const icon = document.getElementById('toolbarToggleIcon');
+      const isHidden = bar.classList.toggle('hidden');
+      icon.setAttribute('data-lucide', isHidden ? 'chevron-down' : 'chevron-up');
+      lucide.createIcons();
+    }
+
+    function toggleTimelinePanel() {
+      const panel = document.getElementById('kindleTimelinePanel');
+      panel.classList.toggle('hidden');
+    }
+
+    function switchLeftTab(tab) {
+      const chBtn = document.getElementById('leftTabChapters');
+      const tocBtn = document.getElementById('leftTabToc');
+      const chView = document.getElementById('leftChaptersView');
+      const tocView = document.getElementById('leftTocView');
+
+      if (tab === 'chapters') {
+        chBtn.className = 'flex-1 py-2 text-center border-b-2 border-gold text-espresso font-semibold cursor-pointer';
+        tocBtn.className = 'flex-1 py-2 text-center border-b-2 border-transparent text-espressoMuted hover:text-espresso cursor-pointer';
+        chView.classList.remove('hidden');
+        tocView.classList.add('hidden');
+      } else {
+        tocBtn.className = 'flex-1 py-2 text-center border-b-2 border-gold text-espresso font-semibold cursor-pointer';
+        chBtn.className = 'flex-1 py-2 text-center border-b-2 border-transparent text-espressoMuted hover:text-espresso cursor-pointer';
+        tocView.classList.remove('hidden');
+        chView.classList.add('hidden');
+        renderToc();
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // CHAPTER MANAGEMENT, DRAG & DROP, STATS, TOC & TIMELINE
+    // -----------------------------------------------------------------------
+    function getActiveChapter() {
+      return state.chapters.find((c) => c.id === state.activeChapterId) || state.chapters[0];
+    }
+
+    function syncCurrentEditorToActiveChapter() {
+      const editor = document.getElementById('chapterEditor');
+      const ch = getActiveChapter();
+      if (editor && ch) {
+        ch.html = editor.innerHTML;
+      }
+    }
+
+    function selectChapter(chapterId) {
+      syncCurrentEditorToActiveChapter();
+      state.activeChapterId = chapterId;
+      selectedFigureEl = null;
+      document.getElementById('selectedImageBar').classList.add('hidden');
+      renderAll();
+      saveProjectState(true);
+    }
+
+    function addChapter() {
+      syncCurrentEditorToActiveChapter();
+      const idx = state.chapters.length + 1;
+      const id = 'ch-' + Date.now();
+      const title = `Chapter ${idx}: Untitled Section`;
+      const newCh = {
+        id,
+        title,
+        html: `<h2 class="chapter-title-mark">${escapeHtml(title)}</h2><p>Start writing this chapter here...</p>`
+      };
+      state.chapters.push(newCh);
+      state.activeChapterId = id;
+      renderAll();
+      saveProjectState(true);
+      showToast(`Added "${title}"`);
+    }
+
+    function cloneChapter(chapterId, ev) {
+      ev.stopPropagation();
+      syncCurrentEditorToActiveChapter();
+      const index = state.chapters.findIndex((c) => c.id === chapterId);
+      if (index === -1) return;
+      const source = state.chapters[index];
+      const copyId = 'ch-' + Date.now();
+      const copyTitle = `${source.title} (Copy)`;
+      const cloned = {
+        id: copyId,
+        title: copyTitle,
+        html: source.html.replace(escapeHtml(source.title), escapeHtml(copyTitle))
+      };
+      state.chapters.splice(index + 1, 0, cloned);
+      state.activeChapterId = copyId;
+      renderAll();
+      saveProjectState(true);
+      showToast(`Duplicated "${source.title}"`);
+    }
+
+    function renameChapter(chapterId, ev) {
+      ev.stopPropagation();
+      const ch = state.chapters.find((c) => c.id === chapterId);
+      if (!ch) return;
+      // Inline prompt bar inside chapter item
+      const itemEl = document.getElementById(`ch-item-${chapterId}`);
+      if (!itemEl || itemEl.querySelector('.rename-inline-input')) return;
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.value = ch.title;
+      input.className = 'rename-inline-input w-full bg-paper border border-gold rounded px-1.5 py-0.5 text-xs text-espresso focus:outline-none';
+      input.onclick = (e) => e.stopPropagation();
+      const commit = () => {
+        const nextTitle = input.value.trim();
+        if (nextTitle) {
+          ch.title = nextTitle;
+          renderAll();
+          saveProjectState(true);
+          showToast('Chapter renamed');
+        } else {
+          renderChapterList();
+        }
+      };
+      input.onkeydown = (e) => {
+        if (e.key === 'Enter') commit();
+        if (e.key === 'Escape') renderChapterList();
+      };
+      input.onblur = commit;
+      itemEl.innerHTML = '';
+      itemEl.appendChild(input);
+      input.focus();
+      input.select();
+    }
+
+    function deleteChapter(chapterId, ev) {
+      ev.stopPropagation();
+      if (state.chapters.length <= 1) {
+        showToast('At least one chapter is required.', 'error');
+        return;
+      }
+      const idx = state.chapters.findIndex((c) => c.id === chapterId);
+      if (idx === -1) return;
+      const removed = state.chapters[idx];
+      state.chapters.splice(idx, 1);
+      if (state.activeChapterId === chapterId) {
+        state.activeChapterId = state.chapters[Math.max(0, idx - 1)].id;
+      }
+      renderAll();
+      saveProjectState(true);
+      showToast(`Deleted "${removed.title}"`);
+    }
+
+    function reorderChapters(sourceId, targetId) {
+      if (!sourceId || !targetId || sourceId === targetId) return;
+      syncCurrentEditorToActiveChapter();
+      const fromIdx = state.chapters.findIndex((c) => c.id === sourceId);
+      const toIdx = state.chapters.findIndex((c) => c.id === targetId);
+      if (fromIdx === -1 || toIdx === -1) return;
+      const [moved] = state.chapters.splice(fromIdx, 1);
+      state.chapters.splice(toIdx, 0, moved);
+      renderAll();
+      saveProjectState(true);
+      showToast('Reordered book structure');
+    }
+
+    function renderChapterList() {
+      const container = document.getElementById('chapterListContainer');
+      container.innerHTML = '';
+
+      state.chapters.forEach((ch, index) => {
+        const isActive = ch.id === state.activeChapterId;
+        const wordCount = countWordsFromHtml(ch.html);
+        const row = document.createElement('div');
+        row.id = `ch-item-${ch.id}`;
+        row.draggable = true;
+        row.onclick = () => selectChapter(ch.id);
+        row.ondragstart = (e) => {
+          draggedChapterId = ch.id;
+          e.dataTransfer.effectAllowed = 'move';
+          row.classList.add('opacity-60');
+        };
+        row.ondragend = () => {
+          draggedChapterId = null;
+          row.classList.remove('opacity-60');
+        };
+        row.ondragover = (e) => {
+          e.preventDefault();
+          row.classList.add('ring-2', 'ring-gold');
+        };
+        row.ondragleave = () => {
+          row.classList.remove('ring-2', 'ring-gold');
+        };
+        row.ondrop = (e) => {
+          e.preventDefault();
+          row.classList.remove('ring-2', 'ring-gold');
+          reorderChapters(draggedChapterId, ch.id);
+        };
+
+        row.className = `group p-2.5 rounded-xl border transition cursor-pointer flex items-center justify-between gap-1.5 ${
+          isActive
+            ? 'bg-paper border-gold shadow-xs ring-1 ring-gold/40'
+            : 'bg-paper/65 border-espresso/10 hover:bg-paper hover:border-espresso/25'
+        }`;
+
+        row.innerHTML = `
+          <div class="flex items-start gap-2 min-w-0">
+            <span class="text-espressoMuted/60 hover:text-espresso mt-0.5 cursor-grab shrink-0" title="Drag to reorder">
+              <i data-lucide="grip-vertical" class="w-3.5 h-3.5"></i>
+            </span>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-espresso truncate">${escapeHtml(ch.title)}</div>
+              <div class="text-[10px] text-espressoMuted">${wordCount} words • #${index + 1}</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-0.5 opacity-80 group-hover:opacity-100 shrink-0">
+            <button onclick="renameChapter('${ch.id}', event)" title="Rename Chapter" class="p-1 rounded hover:bg-parchmentDark text-espressoMuted hover:text-espresso cursor-pointer">
+              <i data-lucide="pencil" class="w-3 h-3"></i>
+            </button>
+            <button onclick="cloneChapter('${ch.id}', event)" title="Clone / Duplicate Chapter" class="p-1 rounded hover:bg-parchmentDark text-espressoMuted hover:text-gold cursor-pointer">
+              <i data-lucide="copy-plus" class="w-3 h-3"></i>
+            </button>
+            <button onclick="deleteChapter('${ch.id}', event)" title="Delete Chapter" class="p-1 rounded hover:bg-red-50 text-espressoMuted hover:text-red-700 cursor-pointer">
+              <i data-lucide="trash-2" class="w-3 h-3"></i>
+            </button>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+      lucide.createIcons();
+    }
+
+    function renderToc() {
+      const tocEl = document.getElementById('tocContainer');
+      tocEl.innerHTML = '';
+
+      state.chapters.forEach((ch, idx) => {
+        const temp = document.createElement('div');
+        temp.innerHTML = ch.html;
+        const headings = temp.querySelectorAll('.book-title-mark, .chapter-title-mark, h1, h2, h3');
+
+        const chHeader = document.createElement('button');
+        chHeader.onclick = () => selectChapter(ch.id);
+        chHeader.className = 'w-full text-left px-2 py-1.5 rounded-lg hover:bg-paper font-semibold text-espresso flex items-center justify-between cursor-pointer';
+        chHeader.innerHTML = `<span class="truncate">${idx + 1}. ${escapeHtml(ch.title)}</span><i data-lucide="chevron-right" class="w-3 h-3 text-gold shrink-0"></i>`;
+        tocEl.appendChild(chHeader);
+
+        headings.forEach((h) => {
+          const levelPad = h.tagName === 'H3' ? 'pl-6 text-[11px] text-espressoMuted' : h.tagName === 'H2' ? 'pl-4 text-xs text-espresso/90' : 'pl-3 text-xs font-medium text-espresso';
+          const sub = document.createElement('button');
+          sub.onclick = () => selectChapter(ch.id);
+          sub.className = `w-full text-left py-1 pr-2 rounded hover:bg-paper/80 truncate block cursor-pointer ${levelPad}`;
+          sub.textContent = `• ${h.textContent.trim()}`;
+          tocEl.appendChild(sub);
+        });
+      });
+      lucide.createIcons();
+    }
+
+    function renderKindleTimeline() {
+      const container = document.getElementById('timelineCardsContainer');
+      container.innerHTML = '';
+
+      state.chapters.forEach((ch, idx) => {
+        const isActive = ch.id === state.activeChapterId;
+        const plain = stripHtml(ch.html).trim();
+        const snippet = plain ? plain.slice(0, 110) + (plain.length > 110 ? '…' : '') : 'Empty chapter page';
+        const words = countWordsFromHtml(ch.html);
+
+        const card = document.createElement('div');
+        card.draggable = true;
+        card.onclick = () => selectChapter(ch.id);
+        card.ondragstart = () => {
+          draggedChapterId = ch.id;
+          card.classList.add('opacity-50');
+        };
+        card.ondragend = () => {
+          draggedChapterId = null;
+          card.classList.remove('opacity-50');
+        };
+        card.ondragover = (e) => {
+          e.preventDefault();
+          card.classList.add('ring-2', 'ring-gold');
+        };
+        card.ondragleave = () => card.classList.remove('ring-2', 'ring-gold');
+        card.ondrop = (e) => {
+          e.preventDefault();
+          card.classList.remove('ring-2', 'ring-gold');
+          reorderChapters(draggedChapterId, ch.id);
+        };
+
+        card.className = `w-44 sm:w-48 shrink-0 rounded-xl border p-2.5 flex flex-col justify-between transition cursor-pointer ${
+          isActive
+            ? 'bg-paper border-gold ring-2 ring-gold/40 shadow-md'
+            : 'bg-paper/85 border-espresso/15 hover:border-gold/60'
+        }`;
+
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider mb-1 ${isActive ? 'text-gold' : 'text-espressoMuted'}">
+              <span>Page / Ch. ${idx + 1}</span>
+              <span>${words}w</span>
+            </div>
+            <div class="font-display font-bold text-xs text-espresso truncate mb-1">${escapeHtml(ch.title)}</div>
+            <p class="font-serif text-[10px] leading-snug text-espressoMuted line-clamp-3 bg-parchment/70 p-1.5 rounded border border-espresso/5">${escapeHtml(snippet)}</p>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function updateBookStats() {
+      let totalWords = 0;
+      state.chapters.forEach((c) => {
+        totalWords += countWordsFromHtml(c.html);
+      });
+      const estPages = Math.max(1, Math.ceil(totalWords / 260));
+      document.getElementById('statWords').textContent = totalWords.toLocaleString();
+      document.getElementById('statPages').textContent = estPages.toLocaleString();
+      document.getElementById('statChapters').textContent = state.chapters.length;
+    }
+
+    function countWordsFromHtml(html) {
+      const text = stripHtml(html).trim();
+      if (!text) return 0;
+      return text.split(/\s+/).length;
+    }
+
+    function stripHtml(html) {
+      const div = document.createElement('div');
+      div.innerHTML = html || '';
+      return div.textContent || div.innerText || '';
+    }
+
+    // -----------------------------------------------------------------------
+    // RICH DOCUMENT EDITOR, SEMANTIC MARKING, COPY/PASTE, IMAGES, FIND/REPLACE
+    // -----------------------------------------------------------------------
+    function updateBookMeta() {
+      state.title = document.getElementById('bookTitleInput').value.trim() || 'Untitled Book';
+      state.author = document.getElementById('bookAuthorInput').value.trim() || 'Anonymous Author';
+      state.cover.title = state.title;
+      state.cover.author = state.author;
+      updateHeadersFooters();
+      saveProjectState();
+    }
+
+    function updateHeadersFooters() {
+      const ch = getActiveChapter();
+      const idx = state.chapters.findIndex((c) => c.id === ch.id) + 1;
+      document.getElementById('runningHeaderTitle').textContent = state.title;
+      document.getElementById('runningHeaderChapter').textContent = ch.title;
+      document.getElementById('runningFooterAuthor').textContent = `By ${state.author}`;
+      document.getElementById('activeChapterNumLabel').textContent = idx;
+    }
+
+    function renderEditorSurface() {
+      const ch = getActiveChapter();
+      const editor = document.getElementById('chapterEditor');
+      const sheet = document.getElementById('bookPageSheet');
+
+      if (editor.innerHTML !== ch.html) {
+        editor.innerHTML = ch.html;
+      }
+
+      editor.style.fontFamily = state.fontFamily;
+      editor.style.lineHeight = state.lineHeight;
+      editor.style.fontSize = `${state.bodyFontSize}px`;
+
+      sheet.classList.toggle('drop-cap-active', Boolean(state.dropCap));
+      document.getElementById('fontFamilySelect').value = state.fontFamily;
+      document.getElementById('lineSpacingSelect').value = state.lineHeight;
+
+      document.getElementById('bookTitleInput').value = state.title;
+      document.getElementById('bookAuthorInput').value = state.author;
+
+      // Cover attachment UI
+      const attached = Boolean(state.cover.attached && state.cover.artDataUrl);
+      document.getElementById('attachedCoverBanner').classList.toggle('hidden', !attached);
+      if (attached) {
+        document.getElementById('attachedCoverPreviewImg').src = state.cover.artDataUrl;
+        document.getElementById('coverStatusLabel').textContent = 'Cover Attached (Page 1)';
+        document.getElementById('coverMiniThumb').innerHTML = `<img src="${state.cover.artDataUrl}" class="w-full h-full object-cover" />`;
+      } else {
+        document.getElementById('coverStatusLabel').textContent = 'No Cover Attached';
+        document.getElementById('coverMiniThumb').innerHTML = `<i data-lucide="image" class="w-3.5 h-3.5 text-espressoMuted"></i>`;
+      }
+
+      updateHeadersFooters();
+      updateBookStats();
+      lucide.createIcons();
+    }
+
+    function renderAll() {
+      renderChapterList();
+      renderEditorSurface();
+      renderKindleTimeline();
+      if (!document.getElementById('leftTocView').classList.contains('hidden')) {
+        renderToc();
+      }
+    }
+
+    function onEditorInput() {
+      syncCurrentEditorToActiveChapter();
+      updateBookStats();
+      renderChapterList();
+      renderKindleTimeline();
+      saveProjectState();
+    }
+
+    function execCmd(command, value = null) {
+      document.getElementById('chapterEditor').focus();
+      document.execCommand(command, false, value);
+      onEditorInput();
+    }
+
+    function applyFontFamily(font) {
+      state.fontFamily = font;
+      renderEditorSurface();
+      saveProjectState(true);
+    }
+
+    function applyLineSpacing(spacing) {
+      state.lineHeight = spacing;
+      renderEditorSurface();
+      saveProjectState(true);
+    }
+
+    function toggleDropCap() {
+      state.dropCap = !state.dropCap;
+      renderEditorSurface();
+      saveProjectState(true);
+      showToast(`Drop caps ${state.dropCap ? 'enabled' : 'disabled'}`);
+    }
+
+    // Semantic Book Formatting: Book Title, Subtitle, Chapter Title, H1-H3, Body, Blockquote, Footnote
+    function applySemanticFormat(role) {
+      if (!role) return;
+      const editor = document.getElementById('chapterEditor');
+      editor.focus();
+      const sel = window.getSelection();
+      let block = null;
+
+      if (sel && sel.rangeCount > 0) {
+        let node = sel.getRangeAt(0).startContainer;
+        while (node && node !== editor) {
+          if (node.nodeType === 1 && ['P', 'DIV', 'H1', 'H2', 'H3', 'BLOCKQUOTE'].includes(node.tagName)) {
+            block = node;
+            break;
+          }
+          node = node.parentNode;
+        }
+      }
+
+      const textContent = block ? block.textContent : (sel ? sel.toString() : 'Heading');
+      let replacement = null;
+
+      switch (role) {
+        case 'book-title':
+          replacement = document.createElement('h1');
+          replacement.className = 'book-title-mark';
+          replacement.textContent = textContent || state.title;
+          break;
+        case 'book-subtitle':
+          replacement = document.createElement('p');
+          replacement.className = 'book-subtitle-mark';
+          replacement.textContent = textContent || 'Subtitle';
+          break;
+        case 'chapter-title':
+          replacement = document.createElement('h2');
+          replacement.className = 'chapter-title-mark';
+          replacement.textContent = textContent || 'Chapter Title';
+          break;
+        case 'h1':
+          replacement = document.createElement('h1');
+          replacement.textContent = textContent || 'Section Heading';
+          break;
+        case 'h2':
+          replacement = document.createElement('h2');
+          replacement.textContent = textContent || 'Subheading';
+          break;
+        case 'h3':
+          replacement = document.createElement('h3');
+          replacement.textContent = textContent || 'Minor Heading';
+          break;
+        case 'blockquote':
+          replacement = document.createElement('blockquote');
+          replacement.className = 'blockquote-mark';
+          replacement.textContent = textContent || 'Quoted passage...';
+          break;
+        case 'footnote':
+          replacement = document.createElement('p');
+          replacement.className = 'footnote-mark';
+          replacement.textContent = textContent || 'Footnote reference note.';
+          break;
+        default:
+          replacement = document.createElement('p');
+          replacement.textContent = textContent || '';
+      }
+
+      if (block && block.parentNode === editor) {
+        editor.replaceChild(replacement, block);
+      } else {
+        editor.appendChild(replacement);
+      }
+
+      document.getElementById('semanticFormatSelect').value = '';
+      onEditorInput();
+      renderToc();
+      showToast(`Applied ${role} formatting`);
+    }
+
+    function copySelection() {
+      const sel = window.getSelection();
+      const text = sel ? sel.toString() : '';
+      if (!text) {
+        showToast('Highlight text first to copy.', 'info');
+        return;
+      }
+      const helper = document.createElement('textarea');
+      helper.value = text;
+      document.body.appendChild(helper);
+      helper.select();
+      try {
+        document.execCommand('copy');
+        showToast('Copied to clipboard');
+      } catch (_) {}
+      helper.remove();
+    }
+
+    function cutSelection() {
+      document.getElementById('chapterEditor').focus();
+      document.execCommand('cut');
+      onEditorInput();
+      showToast('Cut selection');
+    }
+
+    function pastePlainText() {
+      const editor = document.getElementById('chapterEditor');
+      editor.focus();
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        navigator.clipboard.readText().then((plain) => {
+          if (plain) {
+            insertCleanParagraphsAtCaret(plain);
+            onEditorInput();
+            showToast('Pasted clean formatting');
+          } else {
+            document.execCommand('paste');
+          }
+        }).catch(() => {
+          document.execCommand('paste');
+        });
+      } else {
+        document.execCommand('paste');
+      }
+    }
+
+    function insertCleanParagraphsAtCaret(text) {
+      const parts = text.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean);
+      const htmlToInsert = parts.map((p) => `<p>${escapeHtml(p).replace(/\n/g, '<br>')}</p>`).join('');
+      document.execCommand('insertHTML', false, htmlToInsert);
+    }
+
+    function insertPageBreak() {
+      const editor = document.getElementById('chapterEditor');
+      editor.focus();
+      const pbHtml = `<div class="page-break-marker" contenteditable="false">— Page Break —</div><p><br></p>`;
+      document.execCommand('insertHTML', false, pbHtml);
+      onEditorInput();
+      showToast('Inserted page break');
+    }
+
+    // Inline image upload & drag-drop into chapter
+    function handleInlineImageUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        insertFigureIntoEditor(e.target.result, file.name.replace(/\.[^/.]+$/, ''));
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+
+    function handleCanvasDrop(event) {
+      if (event.dataTransfer?.files?.length) {
+        const file = event.dataTransfer.files[0];
+        if (file.type.startsWith('image/')) {
+          event.preventDefault();
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            insertFigureIntoEditor(e.target.result, file.name.replace(/\.[^/.]+$/, ''));
+          };
+          reader.readAsDataURL(file);
+        }
+      }
+    }
+
+    function insertFigureIntoEditor(src, captionText = 'Illustration') {
+      const editor = document.getElementById('chapterEditor');
+      editor.focus();
+      const figHtml = `
+        <figure class="book-figure" contenteditable="false" style="width: 65%; margin-left: auto; margin-right: auto;">
+          <img src="${src}" alt="${escapeHtml(captionText)}" style="width: 100%;" />
+          <figcaption>${escapeHtml(captionText)}</figcaption>
+        </figure>
+        <p><br></p>
+      `;
+      document.execCommand('insertHTML', false, figHtml);
+      onEditorInput();
+      showToast('Image inserted into chapter');
+    }
+
+    function handleEditorMouseUp() {
+      captureSelection();
+      const sel = window.getSelection();
+      let fig = null;
+      if (sel && sel.rangeCount > 0) {
+        let node = sel.getRangeAt(0).startContainer;
+        while (node && node !== document.getElementById('chapterEditor')) {
+          if (node.nodeType === 1 && node.tagName === 'FIGURE') {
+            fig = node;
+            break;
+          }
+          node = node.parentNode;
+        }
+      }
+      selectFigure(fig);
+    }
+
+    function selectFigure(fig) {
+      document.querySelectorAll('.rich-editor figure.book-figure').forEach((f) => f.classList.remove('selected-figure'));
+      selectedFigureEl = fig;
+      const bar = document.getElementById('selectedImageBar');
+      if (fig) {
+        fig.classList.add('selected-figure');
+        bar.classList.remove('hidden');
+      } else {
+        bar.classList.add('hidden');
+      }
+    }
+
+    function resizeSelectedImage(widthPct) {
+      if (!selectedFigureEl) return;
+      selectedFigureEl.style.width = widthPct;
+      onEditorInput();
+    }
+
+    function alignSelectedImage(align) {
+      if (!selectedFigureEl) return;
+      if (align === 'left') {
+        selectedFigureEl.style.marginLeft = '0';
+        selectedFigureEl.style.marginRight = 'auto';
+        selectedFigureEl.style.textAlign = 'left';
+      } else if (align === 'right') {
+        selectedFigureEl.style.marginLeft = 'auto';
+        selectedFigureEl.style.marginRight = '0';
+        selectedFigureEl.style.textAlign = 'right';
+      } else {
+        selectedFigureEl.style.marginLeft = 'auto';
+        selectedFigureEl.style.marginRight = 'auto';
+        selectedFigureEl.style.textAlign = 'center';
+      }
+      onEditorInput();
+    }
+
+    function editSelectedImageCaption() {
+      if (!selectedFigureEl) return;
+      const cap = selectedFigureEl.querySelector('figcaption');
+      if (!cap) return;
+      const current = cap.textContent;
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.value = current;
+      input.className = 'mt-1 w-full max-w-xs mx-auto block border border-gold rounded px-2 py-0.5 text-xs text-espresso bg-paper';
+      input.onkeydown = (e) => {
+        if (e.key === 'Enter') {
+          cap.textContent = input.value.trim() || current;
+          input.remove();
+          onEditorInput();
+        }
+      };
+      input.onblur = () => {
+        cap.textContent = input.value.trim() || current;
+        input.remove();
+        onEditorInput();
+      };
+      cap.insertAdjacentElement('afterend', input);
+      input.focus();
+    }
+
+    function deleteSelectedImage() {
+      if (!selectedFigureEl) return;
+      selectedFigureEl.remove();
+      selectedFigureEl = null;
+      document.getElementById('selectedImageBar').classList.add('hidden');
+      onEditorInput();
+      showToast('Removed image');
+    }
+
+    // Find & Replace across current chapter or entire book
+    function toggleFindReplaceBar() {
+      const bar = document.getElementById('findReplaceBar');
+      const hidden = bar.classList.toggle('hidden');
+      if (!hidden) {
+        document.getElementById('findInput').focus();
+      }
+    }
+
+    function buildRegex(query, caseSensitive, global = true) {
+      const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const flags = (global ? 'g' : '') + (caseSensitive ? '' : 'i');
+      return new RegExp(escaped, flags);
+    }
+
+    function findNext() {
+      const query = document.getElementById('findInput').value;
+      if (!query) return;
+      const caseSens = document.getElementById('findCaseSensitive').checked;
+      const scope = document.getElementById('findScopeSelect').value;
+
+      if (scope === 'book') {
+        // Search across chapters and jump to next match
+        const matches = [];
+        state.chapters.forEach((ch, cIdx) => {
+          const plain = stripHtml(ch.html);
+          const re = buildRegex(query, caseSens, true);
+          let m;
+          while ((m = re.exec(plain)) !== null) {
+            matches.push({ chapterId: ch.id, chapterTitle: ch.title, index: cIdx });
+          }
+        });
+        document.getElementById('findResultCount').textContent = `${matches.length} match(es) in book`;
+        if (matches.length > 0) {
+          currentMatchIndex = (currentMatchIndex + 1) % matches.length;
+          const target = matches[currentMatchIndex];
+          if (state.activeChapterId !== target.chapterId) {
+            selectChapter(target.chapterId);
+          }
+          showToast(`Found in ${target.chapterTitle} (${currentMatchIndex + 1}/${matches.length})`);
+        } else {
+          showToast('No matches found in book', 'info');
+        }
+        return;
+      }
+
+      // Current chapter search
+      syncCurrentEditorToActiveChapter();
+      const ch = getActiveChapter();
+      const plain = stripHtml(ch.html);
+      const re = buildRegex(query, caseSens, true);
+      const count = (plain.match(re) || []).length;
+      document.getElementById('findResultCount').textContent = `${count} match(es) in chapter`;
+      if (count > 0) {
+        showToast(`Found ${count} match(es) for "${query}"`);
+      } else {
+        showToast('No matches in current chapter', 'info');
+      }
+    }
+
+    function replaceInHtmlString(html, query, replacement, caseSens, all = false) {
+      const container = document.createElement('div');
+      container.innerHTML = html;
+      const re = buildRegex(query, caseSens, all);
+      let replacedCount = 0;
+
+      const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, null);
+      const textNodes = [];
+      let n;
+      while ((n = walker.nextNode())) {
+        if (n.parentElement && !n.parentElement.closest('.page-break-marker')) {
+          textNodes.push(n);
+        }
+      }
+
+      for (const node of textNodes) {
+        if (!all && replacedCount >= 1) break;
+        const val = node.nodeValue;
+        const matches = val.match(re);
+        if (matches && matches.length > 0) {
+          if (all) {
+            replacedCount += matches.length;
+            node.nodeValue = val.replace(re, replacement);
+          } else {
+            replacedCount += 1;
+            node.nodeValue = val.replace(buildRegex(query, caseSens, false), replacement);
+          }
+        }
+      }
+
+      return { html: container.innerHTML, count: replacedCount };
+    }
+
+    function replaceCurrentMatch() {
+      const query = document.getElementById('findInput').value;
+      const replacement = document.getElementById('replaceInput').value;
+      if (!query) return;
+      const caseSens = document.getElementById('findCaseSensitive').checked;
+      syncCurrentEditorToActiveChapter();
+      const ch = getActiveChapter();
+      const res = replaceInHtmlString(ch.html, query, replacement, caseSens, false);
+      ch.html = res.html;
+      renderAll();
+      saveProjectState(true);
+      document.getElementById('findResultCount').textContent = `Replaced ${res.count}`;
+      showToast(res.count ? 'Replaced match' : 'No match found');
+    }
+
+    function replaceAllMatches() {
+      const query = document.getElementById('findInput').value;
+      const replacement = document.getElementById('replaceInput').value;
+      if (!query) return;
+      const caseSens = document.getElementById('findCaseSensitive').checked;
+      const scope = document.getElementById('findScopeSelect').value;
+      syncCurrentEditorToActiveChapter();
+
+      let totalReplaced = 0;
+      if (scope === 'book') {
+        state.chapters.forEach((ch) => {
+          const res = replaceInHtmlString(ch.html, query, replacement, caseSens, true);
+          ch.html = res.html;
+          totalReplaced += res.count;
+        });
+      } else {
+        const ch = getActiveChapter();
+        const res = replaceInHtmlString(ch.html, query, replacement, caseSens, true);
+        ch.html = res.html;
+        totalReplaced = res.count;
+      }
+
+      renderAll();
+      saveProjectState(true);
+      document.getElementById('findResultCount').textContent = `Replaced ${totalReplaced} total`;
+      showToast(`Replaced ${totalReplaced} occurrence(s)`);
+    }
+
+    // -----------------------------------------------------------------------
+    // COVER DESIGNER STUDIO & SPINE CALCULATOR
+    // -----------------------------------------------------------------------
+    function setCoverSide(side) {
+      state.cover.side = side;
+      document.getElementById('coverSideFrontBtn').className = side === 'front'
+        ? 'px-3 py-1 rounded-md font-semibold bg-espresso text-parchment cursor-pointer'
+        : 'px-3 py-1 rounded-md font-medium text-espressoMuted cursor-pointer';
+      document.getElementById('coverSideBackBtn').className = side === 'back'
+        ? 'px-3 py-1 rounded-md font-semibold bg-espresso text-parchment cursor-pointer'
+        : 'px-3 py-1 rounded-md font-medium text-espressoMuted cursor-pointer';
+      document.getElementById('coverPreviewSideLabel').textContent = side === 'front' ? 'FRONT COVER PREVIEW' : 'BACK COVER PREVIEW';
+      renderCoverCanvas();
+    }
+
+    function applyCoverTemplate(tpl) {
+      if (tpl === 'literary-gold') {
+        state.cover.bgStart = '#2C1E16';
+        state.cover.bgEnd = '#140C08';
+        state.cover.accent = '#C59B27';
+      } else if (tpl === 'minimalist-dark') {
+        state.cover.bgStart = '#141416';
+        state.cover.bgEnd = '#08080A';
+        state.cover.accent = '#F5F2EB';
+      } else if (tpl === 'botanical-cream') {
+        state.cover.bgStart = '#F5EFE4';
+        state.cover.bgEnd = '#E5DAC6';
+        state.cover.accent = '#2F5233';
+      } else if (tpl === 'crimson-thriller') {
+        state.cover.bgStart = '#4A1218';
+        state.cover.bgEnd = '#1B0609';
+        state.cover.accent = '#E2B340';
+      }
+      syncCoverInputsFromState();
+      renderCoverCanvas();
+      saveProjectState(true);
+      showToast(`Applied ${tpl.replace('-', ' ')} cover theme`);
+    }
+
+    function syncCoverInputsFromState() {
+      document.getElementById('coverTitleInput').value = state.cover.title || state.title;
+      document.getElementById('coverAuthorInput').value = state.cover.author || state.author;
+      document.getElementById('coverBlurbInput').value = state.cover.blurb || '';
+      document.getElementById('coverBgStart').value = state.cover.bgStart || '#2C1E16';
+      document.getElementById('coverBgEnd').value = state.cover.bgEnd || '#140C08';
+      document.getElementById('coverAccentColor').value = state.cover.accent || '#C59B27';
+      document.getElementById('spinePageCount').value = state.cover.spinePages || 180;
+      document.getElementById('spinePaperStock').value = String(state.cover.paperFactor || 0.0025);
+    }
+
+    function syncCoverFromInputs() {
+      state.cover.title = document.getElementById('coverTitleInput').value;
+      state.cover.author = document.getElementById('coverAuthorInput').value;
+      state.cover.blurb = document.getElementById('coverBlurbInput').value;
+      state.cover.bgStart = document.getElementById('coverBgStart').value;
+      state.cover.bgEnd = document.getElementById('coverBgEnd').value;
+      state.cover.accent = document.getElementById('coverAccentColor').value;
+      renderCoverCanvas();
+      saveProjectState();
+    }
+
+    function handleCoverArtUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        state.cover.artDataUrl = e.target.result;
+        renderCoverCanvas();
+        saveProjectState(true);
+        showToast('Cover artwork uploaded');
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+
+    function clearCoverArt() {
+      state.cover.artDataUrl = null;
+      renderCoverCanvas();
+      saveProjectState(true);
+    }
+
+    function calculateSpineWidth() {
+      const pages = Math.max(10, parseInt(document.getElementById('spinePageCount').value || '180', 10));
+      const factor = parseFloat(document.getElementById('spinePaperStock').value || '0.0025');
+      state.cover.spinePages = pages;
+      state.cover.paperFactor = factor;
+      const inches = (pages * factor) + 0.04; // board allowance
+      const mm = inches * 25.4;
+      document.getElementById('spineWidthBadge').textContent = `${inches.toFixed(2)} in`;
+      document.getElementById('spineCalculationText').textContent = `Estimated spine: ${inches.toFixed(2)} in (${mm.toFixed(1)} mm) for ${pages} pages.`;
+      saveProjectState();
+    }
+
+    function renderCoverCanvas() {
+      const canvas = document.getElementById('coverCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, state.cover.bgStart || '#2C1E16');
+      grad.addColorStop(1, state.cover.bgEnd || '#140C08');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      const isLightBg = isHexLight(state.cover.bgStart || '#2C1E16');
+      const textColor = isLightBg ? '#2C1E16' : '#FAF6F0';
+      const accent = state.cover.accent || '#C59B27';
+
+      const drawOverlayAndText = (imgObj = null) => {
+        if (imgObj) {
+          ctx.save();
+          ctx.globalAlpha = 0.34;
+          const scale = Math.max(w / imgObj.width, h / imgObj.height);
+          const iw = imgObj.width * scale;
+          const ih = imgObj.height * scale;
+          ctx.drawImage(imgObj, (w - iw) / 2, (h - ih) / 2, iw, ih);
+          ctx.restore();
+        }
+
+        // Decorative border frame
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(24, 24, w - 48, h - 48);
+        ctx.lineWidth = 1;
+        ctx.strokeRect(32, 32, w - 64, h - 64);
+
+        if (state.cover.side === 'front') {
+          ctx.fillStyle = accent;
+          ctx.font = '600 13px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('BOOKCRAFT EDITION', w / 2, 82);
+
+          ctx.fillStyle = textColor;
+          ctx.font = 'bold 38px "Playfair Display", Georgia, serif';
+          wrapCanvasText(ctx, state.cover.title || state.title, w / 2, 165, w - 100, 48);
+
+          // Gold divider rule
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(w / 2 - 55, 345);
+          ctx.lineTo(w / 2 + 55, 345);
+          ctx.stroke();
+
+          ctx.fillStyle = textColor;
+          ctx.globalAlpha = 0.88;
+          ctx.font = 'italic 16px Merriweather, Georgia, serif';
+          wrapCanvasText(ctx, state.cover.blurb || '', w / 2, 390, w - 120, 26);
+          ctx.globalAlpha = 1;
+
+          ctx.fillStyle = accent;
+          ctx.font = 'bold 18px Inter, sans-serif';
+          ctx.fillText((state.cover.author || state.author).toUpperCase(), w / 2, h - 72);
+        } else {
+          ctx.fillStyle = accent;
+          ctx.font = '600 13px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('SYNOPSIS & READER NOTES', w / 2, 95);
+
+          ctx.fillStyle = textColor;
+          ctx.font = '17px Merriweather, Georgia, serif';
+          wrapCanvasText(ctx, state.cover.blurb || '', w / 2, 165, w - 110, 28);
+
+          // Spine / barcode box mock
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(w / 2 - 75, h - 165, 150, 72);
+          ctx.fillStyle = '#140C08';
+          ctx.font = 'bold 11px Inter, sans-serif';
+          ctx.fillText('ISBN 978-0-000-00000-0', w / 2, h - 102);
+          for (let x = w / 2 - 58; x < w / 2 + 58; x += 6) {
+            ctx.fillRect(x, h - 152, (x % 12 === 0) ? 3 : 1.5, 38);
+          }
+        }
+      };
+
+      if (state.cover.artDataUrl) {
+        const img = new Image();
+        img.onload = () => drawOverlayAndText(img);
+        img.onerror = () => drawOverlayAndText(null);
+        img.src = state.cover.artDataUrl;
+      } else {
+        drawOverlayAndText(null);
+      }
+    }
+
+    function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
+      const words = String(text || '').split(/\s+/).filter(Boolean);
+      let line = '';
+      let curY = y;
+      for (let i = 0; i < words.length; i++) {
+        const testLine = line + words[i] + ' ';
+        if (ctx.measureText(testLine).width > maxWidth && i > 0) {
+          ctx.fillText(line.trim(), x, curY);
+          line = words[i] + ' ';
+          curY += lineHeight;
+        } else {
+          line = testLine;
+        }
+      }
+      if (line.trim()) {
+        ctx.fillText(line.trim(), x, curY);
+      }
+    }
+
+    function isHexLight(hex) {
+      const clean = String(hex || '#000000').replace('#', '');
+      if (clean.length !== 6) return false;
+      const r = parseInt(clean.slice(0, 2), 16);
+      const g = parseInt(clean.slice(2, 4), 16);
+      const b = parseInt(clean.slice(4, 6), 16);
+      return (0.299 * r + 0.587 * g + 0.114 * b) > 155;
+    }
+
+    function attachCoverAsFirstPage() {
+      renderCoverCanvas();
+      const canvas = document.getElementById('coverCanvas');
+      state.cover.artDataUrl = canvas.toDataURL('image/jpeg', 0.9);
+      state.cover.attached = true;
+      saveProjectState(true);
+      switchWorkspaceMode('editor');
+      showToast('Attached designed cover as Page 1 of your eBook!');
+    }
+
+    function detachCover() {
+      state.cover.attached = false;
+      renderEditorSurface();
+      saveProjectState(true);
+      showToast('Cover detached from manuscript');
+    }
+
+    // -----------------------------------------------------------------------
+    // IMAGE-TO-PDF CONVERTER
+    // -----------------------------------------------------------------------
+    function handleImgToPdfUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+      files.forEach((file) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          state.img2PdfPages.push({
+            id: 'img-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+            name: file.name,
+            dataUrl: e.target.result
+          });
+          renderImg2PdfGrid();
+          saveProjectState();
+        };
+        reader.readAsDataURL(file);
+      });
+      event.target.value = '';
+    }
+
+    function renderImg2PdfGrid() {
+      const grid = document.getElementById('img2PdfGrid');
+      grid.innerHTML = '';
+
+      if (!state.img2PdfPages.length) {
+        grid.innerHTML = `
+          <div class="col-span-full border-2 border-dashed border-espresso/20 rounded-2xl p-10 text-center text-xs text-espressoMuted">
+            <i data-lucide="image-up" class="w-8 h-8 text-gold mx-auto mb-2"></i>
+            <p class="font-semibold text-espresso">No images added yet</p>
+            <p class="mt-1">Click "Select Images" above to upload JPG or PNG pages and arrange their PDF order.</p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      state.img2PdfPages.forEach((item, idx) => {
+        const card = document.createElement('div');
+        card.draggable = true;
+        card.className = 'bg-parchment rounded-xl border border-espresso/15 p-2 flex flex-col justify-between shadow-2xs cursor-grab';
+        card.ondragstart = () => { draggedImgPdfIdx = idx; };
+        card.ondragover = (e) => { e.preventDefault(); card.classList.add('ring-2', 'ring-gold'); };
+        card.ondragleave = () => card.classList.remove('ring-2', 'ring-gold');
+        card.ondrop = (e) => {
+          e.preventDefault();
+          card.classList.remove('ring-2', 'ring-gold');
+          if (draggedImgPdfIdx === null || draggedImgPdfIdx === idx) return;
+          const [moved] = state.img2PdfPages.splice(draggedImgPdfIdx, 1);
+          state.img2PdfPages.splice(idx, 0, moved);
+          draggedImgPdfIdx = null;
+          renderImg2PdfGrid();
+          saveProjectState(true);
+        };
+
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between text-[11px] font-semibold text-espresso mb-1.5 px-1">
+              <span>Page ${idx + 1}</span>
+              <button onclick="removeImg2PdfPage(${idx})" class="text-red-700 hover:underline cursor-pointer">Remove</button>
+            </div>
+            <img src="${item.dataUrl}" alt="${escapeHtml(item.name)}" class="w-full h-36 object-cover rounded-lg bg-paper border border-espresso/10" />
+          </div>
+          <div class="text-[10px] text-espressoMuted truncate mt-1.5 px-1">${escapeHtml(item.name)}</div>
+        `;
+        grid.appendChild(card);
+      });
+      lucide.createIcons();
+    }
+
+    function removeImg2PdfPage(idx) {
+      state.img2PdfPages.splice(idx, 1);
+      renderImg2PdfGrid();
+      saveProjectState(true);
+    }
+
+    function generatePdfFromImages() {
+      if (!state.img2PdfPages.length) {
+        showToast('Upload at least one image first.', 'error');
+        return;
+      }
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        showToast('jsPDF library not loaded.', 'error');
+        return;
+      }
+
+      const { jsPDF } = window.jspdf;
+      const sizeOpt = document.getElementById('imgPdfPageSize').value;
+      const margin = parseFloat(document.getElementById('imgPdfMargin').value || '10');
+      const fitMode = document.getElementById('imgPdfFit').value;
+
+      const format = sizeOpt === '6x9' ? [152.4, 228.6] : sizeOpt;
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format });
+
+      state.img2PdfPages.forEach((page, i) => {
+        if (i > 0) doc.addPage(format, 'portrait');
+        const pw = doc.internal.pageSize.getWidth();
+        const ph = doc.internal.pageSize.getHeight();
+        const availW = Math.max(10, pw - margin * 2);
+        const availH = Math.max(10, ph - margin * 2);
+
+        const imgProps = doc.getImageProperties(page.dataUrl);
+        let drawW = availW;
+        let drawH = availH;
+        let x = margin;
+        let y = margin;
+
+        if (fitMode === 'contain') {
+          const ratio = Math.min(availW / imgProps.width, availH / imgProps.height);
+          drawW = imgProps.width * ratio;
+          drawH = imgProps.height * ratio;
+          x = (pw - drawW) / 2;
+          y = (ph - drawH) / 2;
+        }
+
+        const fmt = page.dataUrl.includes('image/png') ? 'PNG' : 'JPEG';
+        doc.addImage(page.dataUrl, fmt, x, y, drawW, drawH);
+      });
+
+      doc.save(`${slugify(state.title)}-images.pdf`);
+      showToast('Compiled Image-to-PDF book!');
+    }
+
+    // -----------------------------------------------------------------------
+    // AI CO-AUTHOR & DESIGN ASSISTANT (GEMINI API + LOCAL STUDIO ENGINE)
+    // -----------------------------------------------------------------------
+    function captureSelection() {
+      const sel = window.getSelection();
+      const text = sel ? sel.toString().trim() : '';
+      if (text) {
+        capturedSelectionText = text;
+        document.getElementById('selectedTextPreview').textContent = `"${text.slice(0, 70)}${text.length > 70 ? '…' : ''}"`;
+      }
+    }
+
+    function clearCapturedSelection() {
+      capturedSelectionText = '';
+      document.getElementById('selectedTextPreview').textContent = 'No text highlighted (using current chapter)';
+    }
+
+    function toggleApiKeyDrawer() {
+      document.getElementById('apiKeyDrawer').classList.toggle('hidden');
+      const saved = localStorage.getItem(API_KEY_STORAGE) || '';
+      document.getElementById('geminiApiKeyInput').value = saved;
+    }
+
+    function saveApiKey() {
+      const val = document.getElementById('geminiApiKeyInput').value.trim();
+      localStorage.setItem(API_KEY_STORAGE, val);
+      document.getElementById('apiKeyStatusText').textContent = val ? 'Gemini Live' : 'Demo AI';
+      showToast(val ? 'Gemini API key saved' : 'Using built-in Studio AI Engine');
+    }
+
+    function runQuickAiAction(action) {
+      const ch = getActiveChapter();
+      const sourceText = capturedSelectionText || stripHtml(ch.html).slice(0, 500);
+      const prompts = {
+        rewrite: `Rewrite this passage with richer literary cadence while keeping its meaning:\n"${sourceText}"`,
+        expand: `Expand this passage with vivid sensory detail and deeper narrative momentum:\n"${sourceText}"`,
+        summarize: `Summarize the key beats and themes of this passage concisely:\n"${sourceText}"`,
+        grammar: `Polish grammar, flow, and tone for publication:\n"${sourceText}"`,
+        outline: `Create a 4-point chapter outline continuing from "${ch.title}".`,
+        'new-section': `Write a compelling new narrative paragraph continuing "${ch.title}".`
+      };
+      sendAiPrompt(prompts[action] || prompts.rewrite);
+    }
+
+    function sendAiPrompt(promptText) {
+      document.getElementById('aiChatInput').value = promptText;
+      handleAiChatSubmit();
+    }
+
+    // Detects and executes live design commands in natural language
+    function tryExecuteDesignCommand(prompt) {
+      const lower = prompt.toLowerCase();
+      let applied = false;
+      let summary = '';
+
+      const fontSizeMatch = lower.match(/(?:body\s*)?font\s*size\s*(?:to|at|is)?\s*(\d{1,2}(?:\.\d)?)\s*(?:px|pt)?/);
+      if (fontSizeMatch) {
+        const px = Math.min(32, Math.max(12, parseFloat(fontSizeMatch[1])));
+        state.bodyFontSize = px;
+        applied = true;
+        summary += `Updated manuscript body font size to ${px}px. `;
+      }
+
+      if (lower.includes('classic serif') || (lower.includes('serif') && lower.includes('heading'))) {
+        state.fontFamily = "'Playfair Display', Georgia, serif";
+        applied = true;
+        summary += 'Switched manuscript typography to classic Playfair Display serif. ';
+      }
+
+      if (lower.includes('minimalist dark') && lower.includes('cover')) {
+        applyCoverTemplate('minimalist-dark');
+        applied = true;
+        summary += 'Applied Minimalist Dark cover theme (obsidian canvas with ivory accents). ';
+      } else if (lower.includes('cover') && (lower.includes('gold') || lower.includes('espresso'))) {
+        applyCoverTemplate('literary-gold');
+        applied = true;
+        summary += 'Applied Literary Gold cover theme. ';
+      }
+
+      if (applied) {
+        renderAll();
+        saveProjectState(true);
+      }
+      return { applied, summary: summary.trim() };
+    }
+
+    async function handleAiChatSubmit() {
+      const inputEl = document.getElementById('aiChatInput');
+      const userPrompt = inputEl.value.trim();
+      if (!userPrompt) return;
+      inputEl.value = '';
+
+      appendChatBubble('user', userPrompt);
+      const designRes = tryExecuteDesignCommand(userPrompt);
+
+      const apiKey = localStorage.getItem(API_KEY_STORAGE) || '';
+      const loadingBubble = appendChatBubble('assistant', designRes.applied ? `${designRes.summary}Drafting additional response...` : 'Thinking with Co-Author...', true);
+
+      try {
+        let replyText = '';
+        if (apiKey) {
+          replyText = await callGeminiTextApi(apiKey, userPrompt, designRes.summary);
+        } else {
+          replyText = generateLocalCoAuthorReply(userPrompt, designRes);
+        }
+
+        loadingBubble.remove();
+        appendChatBubble('assistant', replyText, false, true);
+      } catch (err) {
+        loadingBubble.remove();
+        const fallback = generateLocalCoAuthorReply(userPrompt, designRes);
+        appendChatBubble('assistant', fallback, false, true);
+      }
+    }
+
+    async function callGeminiTextApi(apiKey, prompt, designNote) {
+      const ch = getActiveChapter();
+      const contextSnippet = capturedSelectionText || stripHtml(ch.html).slice(0, 700);
+      const systemInstruction = 'You are an expert book editor, co-author, and publishing designer for BookCraft Studio. Provide clear, publication-ready prose or concise outlines.';
+      const composedPrompt = `Book: "${state.title}" by ${state.author}. Current Chapter: "${ch.title}".\nContext:\n${contextSnippet}\n\nRequest: ${prompt}${designNote ? `\n(Note: Design change already applied: ${designNote})` : ''}`;
+
+      chatHistory.push({ role: 'user', parts: [{ text: composedPrompt }] });
+
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const payload = {
+        contents: chatHistory,
+        systemInstruction: { parts: [{ text: systemInstruction }] }
+      };
+
+      const delays = [1000, 2000];
+      for (let attempt = 0; attempt <= delays.length; attempt++) {
+        const res = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          if (text) {
+            chatHistory.push({ role: 'model', parts: [{ text }] });
+            return text;
+          }
+        }
+        if (attempt < delays.length) {
+          await new Promise((r) => setTimeout(r, delays[attempt]));
+        }
+      }
+      throw new Error('Gemini request fallback');
+    }
+
+    function generateLocalCoAuthorReply(prompt, designRes) {
+      const ch = getActiveChapter();
+      const base = capturedSelectionText || 'the quiet harbor lantern casting warm amber light across wet stones';
+      const lower = prompt.toLowerCase();
+
+      let prose = '';
+      if (lower.includes('outline')) {
+        prose = `Outline for "${ch.title}":\n1. Establish the immediate setting and sensory tension in ${state.title}.\n2. Introduce a subtle clue or shifting perspective.\n3. Escalate the emotional stakes between characters.\n4. Close on a resonant image that bridges into the next chapter.`;
+      } else if (lower.includes('summarize')) {
+        prose = `Summary: In "${ch.title}", atmospheric setting and quiet discovery drive the narrative forward, focusing on ${base.slice(0, 95)} and setting up the central mystery of ${state.title}.`;
+      } else if (lower.includes('expand') || lower.includes('section') || lower.includes('write')) {
+        prose = `Beneath the tall timber rafters, the air smelled faintly of salt, cedar, and old paper. Every step echoed with quiet purpose as the story moved deeper into ${ch.title}, turning ${base.slice(0, 75)} into a turning point that neither character could ignore.`;
+      } else {
+        prose = `Refined passage for "${ch.title}": With steady, measured grace, the scene unfolds around ${base.slice(0, 90)}—balancing crisp imagery with the unhurried rhythm of a classic print edition.`;
+      }
+
+      if (designRes.applied) {
+        return `${designRes.summary}\n\n${prose}`;
+      }
+      return prose;
+    }
+
+    function appendChatBubble(role, text, isLoading = false, showActions = false) {
+      const container = document.getElementById('aiChatMessages');
+      const wrap = document.createElement('div');
+      const isUser = role === 'user';
+      const id = 'ai-msg-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+
+      wrap.className = `flex flex-col ${isUser ? 'items-end' : 'items-start'}`;
+      const bubbleClass = isUser
+        ? 'bg-espresso text-parchment rounded-2xl rounded-br-sm px-3.5 py-2.5 text-xs max-w-[88%] shadow-2xs'
+        : 'bg-paper border border-espresso/15 text-espresso rounded-2xl rounded-bl-sm px-3.5 py-2.5 text-xs max-w-[94%] shadow-2xs space-y-2';
+
+      let actionsHtml = '';
+      if (showActions && !isLoading) {
+        actionsHtml = `
+          <div class="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-espresso/10">
+            <button onclick="insertAiTextIntoChapter('${id}')" class="px-2.5 py-1 rounded-lg bg-gold hover:bg-goldHover text-espresso font-semibold text-[11px] flex items-center gap-1 cursor-pointer">
+              <i data-lucide="plus-circle" class="w-3 h-3"></i> Insert into Chapter
+            </button>
+            <button onclick="replaceSelectionWithAiText('${id}')" class="px-2.5 py-1 rounded-lg bg-parchment hover:bg-parchmentDark border border-espresso/20 text-espresso font-medium text-[11px] flex items-center gap-1 cursor-pointer">
+              <i data-lucide="repeat" class="w-3 h-3"></i> Replace Selection
+            </button>
+          </div>
+        `;
+      }
+
+      wrap.innerHTML = `
+        <div class="${bubbleClass}">
+          <div id="${id}" class="whitespace-pre-line leading-relaxed ${isLoading ? 'italic text-espressoMuted' : ''}">${escapeHtml(text)}</div>
+          ${actionsHtml}
+        </div>
+      `;
+      container.appendChild(wrap);
+      container.scrollTop = container.scrollHeight;
+      lucide.createIcons();
+      return wrap;
+    }
+
+    function insertAiTextIntoChapter(msgId) {
+      const el = document.getElementById(msgId);
+      if (!el) return;
+      const text = el.textContent.trim();
+      const editor = document.getElementById('chapterEditor');
+      editor.focus();
+      const paras = text.split(/\n\s*\n/).map((p) => `<p>${escapeHtml(p).replace(/\n/g, '<br>')}</p>`).join('');
+      document.execCommand('insertHTML', false, paras);
+      onEditorInput();
+      showToast('Inserted AI draft into chapter');
+    }
+
+    function replaceSelectionWithAiText(msgId) {
+      const el = document.getElementById(msgId);
+      if (!el) return;
+      const text = el.textContent.trim();
+      const editor = document.getElementById('chapterEditor');
+      editor.focus();
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+        document.execCommand('insertHTML', false, `<p>${escapeHtml(text)}</p>`);
+        onEditorInput();
+        showToast('Replaced selection with AI text');
+      } else {
+        insertAiTextIntoChapter(msgId);
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // MULTI-FORMAT EXPORT ENGINE (PDF via jsPDF, EPUB via JSZip, HTML, DOCX)
+    // -----------------------------------------------------------------------
+    function openExportModal() {
+      syncCurrentEditorToActiveChapter();
+      document.getElementById('exportModal').classList.remove('hidden');
+      document.getElementById('exportModal').classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeExportModal() {
+      document.getElementById('exportModal').classList.add('hidden');
+      document.getElementById('exportModal').classList.remove('flex');
+    }
+
+    function slugify(str) {
+      return String(str || 'bookcraft-book')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || 'bookcraft-book';
+    }
+
+    function exportPrintPdf() {
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        showToast('jsPDF not loaded', 'error');
+        return;
+      }
+      const { jsPDF } = window.jspdf;
+      const sizeKey = document.getElementById('exportPdfSize').value;
+      const includeToc = document.getElementById('exportIncludeToc').checked;
+
+      const sizeMap = {
+        '6x9': [152.4, 228.6],
+        a5: [148, 210],
+        a4: 'a4',
+        letter: 'letter'
+      };
+      const format = sizeMap[sizeKey] || [152.4, 228.6];
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format });
+
+      const pageW = doc.internal.pageSize.getWidth();
+      const pageH = doc.internal.pageSize.getHeight();
+      const marginX = 18;
+      const usableW = pageW - marginX * 2;
+      let pageNum = 1;
+
+      const addRunningChrome = () => {
+        doc.setFont('times', 'italic');
+        doc.setFontSize(8.5);
+        doc.setTextColor(120, 100, 88);
+        doc.text(state.title, marginX, 11);
+        doc.text(`${pageNum}`, pageW - marginX, pageH - 9, { align: 'right' });
+        doc.setTextColor(44, 30, 22);
+      };
+
+      // Embedded Cover if available
+      if (state.cover?.attached && state.cover?.artDataUrl) {
+        const fmt = state.cover.artDataUrl.includes('image/png') ? 'PNG' : 'JPEG';
+        doc.addImage(state.cover.artDataUrl, fmt, 0, 0, pageW, pageH);
+        doc.addPage(format, 'portrait');
+        pageNum++;
+      }
+
+      // Title Page
+      addRunningChrome();
+      doc.setFont('times', 'bold');
+      doc.setFontSize(22);
+      const titleLines = doc.splitTextToSize(state.title, usableW);
+      doc.text(titleLines, pageW / 2, 68, { align: 'center' });
+      doc.setFont('times', 'italic');
+      doc.setFontSize(13);
+      doc.text(`By ${state.author}`, pageW / 2, 92, { align: 'center' });
+
+      // Auto Table of Contents
+      if (includeToc) {
+        doc.addPage(format, 'portrait');
+        pageNum++;
+        addRunningChrome();
+        doc.setFont('times', 'bold');
+        doc.setFontSize(16);
+        doc.text('Table of Contents', marginX, 26);
+        doc.setFont('times', 'normal');
+        doc.setFontSize(11);
+        let tocY = 38;
+        state.chapters.forEach((ch, idx) => {
+          doc.text(`${idx + 1}. ${ch.title}`, marginX + 2, tocY);
+          tocY += 8;
+        });
+      }
+
+      // Chapters with selectable text & embedded images
+      state.chapters.forEach((ch) => {
+        doc.addPage(format, 'portrait');
+        pageNum++;
+        addRunningChrome();
+        let y = 24;
+
+        doc.setFont('times', 'bold');
+        doc.setFontSize(15);
+        const chLines = doc.splitTextToSize(ch.title, usableW);
+        doc.text(chLines, marginX, y);
+        y += chLines.length * 7 + 6;
+
+        const container = document.createElement('div');
+        container.innerHTML = ch.html;
+
+        Array.from(container.children).forEach((el) => {
+          if (el.classList.contains('page-break-marker')) {
+            doc.addPage(format, 'portrait');
+            pageNum++;
+            addRunningChrome();
+            y = 24;
+            return;
+          }
+
+          if (el.tagName === 'FIGURE') {
+            const img = el.querySelector('img');
+            if (img && img.src && img.src.startsWith('data:image')) {
+              try {
+                const props = doc.getImageProperties(img.src);
+                const imgW = Math.min(usableW * 0.75, 110);
+                const imgH = (props.height / props.width) * imgW;
+                if (y + imgH > pageH - 22) {
+                  doc.addPage(format, 'portrait');
+                  pageNum++;
+                  addRunningChrome();
+                  y = 24;
+                }
+                const fmt = img.src.includes('image/png') ? 'PNG' : 'JPEG';
+                doc.addImage(img.src, fmt, (pageW - imgW) / 2, y, imgW, imgH);
+                y += imgH + 6;
+              } catch (_) {}
+            }
+            const cap = el.querySelector('figcaption')?.textContent?.trim();
+            if (cap) {
+              doc.setFont('times', 'italic');
+              doc.setFontSize(9.5);
+              doc.text(cap, pageW / 2, y, { align: 'center' });
+              y += 8;
+            }
+            return;
+          }
+
+          const txt = (el.textContent || '').trim();
+          if (!txt) return;
+
+          const isHeading = ['H1', 'H2', 'H3'].includes(el.tagName) || el.classList.contains('chapter-title-mark') || el.classList.contains('book-title-mark');
+          doc.setFont('times', isHeading ? 'bold' : (el.classList.contains('blockquote-mark') ? 'italic' : 'normal'));
+          doc.setFontSize(isHeading ? 13 : (el.classList.contains('footnote-mark') ? 9.5 : 11));
+          const wrapped = doc.splitTextToSize(txt, usableW);
+          const step = isHeading ? 6.5 : 5.5;
+
+          wrapped.forEach((line) => {
+            if (y > pageH - 18) {
+              doc.addPage(format, 'portrait');
+              pageNum++;
+              addRunningChrome();
+              y = 24;
+            }
+            doc.text(line, marginX, y);
+            y += step;
+          });
+          y += 3;
+        });
+      });
+
+      doc.save(`${slugify(state.title)}-print.pdf`);
+      closeExportModal();
+      showToast('Exported Print-Ready PDF!');
+    }
+
+    async function exportEpub() {
+      if (!window.JSZip) {
+        showToast('JSZip library not loaded', 'error');
+        return;
+      }
+      const zip = new JSZip();
+      const bookId = 'urn:uuid:' + Date.now();
+
+      // 1. mimetype (must be first, uncompressed)
+      zip.file('mimetype', 'application/epub+zip', { compression: 'STORE' });
+
+      // 2. META-INF/container.xml
+      zip.folder('META-INF').file('container.xml', `<?xml version="1.0" encoding="UTF-8"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles>
+    <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+  </rootfiles>
+</container>`);
+
+      const oebps = zip.folder('OEBPS');
+      const manifestItems = [
+        `<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>`,
+        `<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>`,
+        `<item id="style" href="style.css" media-type="text/css"/>`
+      ];
+      const spineItems = [];
+      const navLinks = [];
+      const ncxPoints = [];
+
+      oebps.file('style.css', `
+        body { font-family: Georgia, serif; line-height: 1.7; color: #2C1E16; margin: 1.5em; }
+        h1, h2, h3 { font-family: Georgia, serif; color: #2C1E16; }
+        blockquote { border-left: 3px solid #C59B27; padding-left: 1em; font-style: italic; }
+      `);
+
+      state.chapters.forEach((ch, i) => {
+        const fname = `chapter-${i + 1}.xhtml`;
+        const id = `ch${i + 1}`;
+        const cleanBody = sanitizeToXhtmlBody(ch.html);
+        oebps.file(fname, `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <title>${escapeHtml(ch.title)}</title>
+  <link rel="stylesheet" type="text/css" href="style.css"/>
+</head>
+<body>
+  ${cleanBody}
+</body>
+</html>`);
+        manifestItems.push(`<item id="${id}" href="${fname}" media-type="application/xhtml+xml"/>`);
+        spineItems.push(`<itemref idref="${id}"/>`);
+        navLinks.push(`<li><a href="${fname}">${escapeHtml(ch.title)}</a></li>`);
+        ncxPoints.push(`
+          <navPoint id="navPoint-${i + 1}" playOrder="${i + 1}">
+            <navLabel><text>${escapeHtml(ch.title)}</text></navLabel>
+            <content src="${fname}"/>
+          </navPoint>`);
+      });
+
+      oebps.file('nav.xhtml', `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+<head><title>Table of Contents</title></head>
+<body>
+  <nav epub:type="toc" id="toc">
+    <h1>Table of Contents</h1>
+    <ol>${navLinks.join('\n')}</ol>
+  </nav>
+</body>
+</html>`);
+
+      oebps.file('toc.ncx', `<?xml version="1.0" encoding="UTF-8"?>
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
+  <head><meta name="dtb:uid" content="${bookId}"/></head>
+  <docTitle><text>${escapeHtml(state.title)}</text></docTitle>
+  <navMap>${ncxPoints.join('\n')}</navMap>
+</ncx>`);
+
+      oebps.file('content.opf', `<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" unique-identifier="BookId" version="3.0">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:identifier id="BookId">${bookId}</dc:identifier>
+    <dc:title>${escapeHtml(state.title)}</dc:title>
+    <dc:creator>${escapeHtml(state.author)}</dc:creator>
+    <dc:language>en</dc:language>
+  </metadata>
+  <manifest>
+    ${manifestItems.join('\n    ')}
+  </manifest>
+  <spine toc="ncx">
+    ${spineItems.join('\n    ')}
+  </spine>
+</package>`);
+
+      const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/epub+zip' });
+      triggerBlobDownload(blob, `${slugify(state.title)}.epub`);
+      closeExportModal();
+      showToast('Exported .EPUB eBook!');
+    }
+
+    function sanitizeToXhtmlBody(html) {
+      const div = document.createElement('div');
+      div.innerHTML = html || '';
+      div.querySelectorAll('img').forEach((img) => {
+        if (!img.hasAttribute('alt')) img.setAttribute('alt', 'Illustration');
+        // Self-close void elements for XHTML compliance
+        img.outerHTML = `<img src="${escapeHtml(img.getAttribute('src') || '')}" alt="${escapeHtml(img.getAttribute('alt') || '')}" />`;
+      });
+      div.querySelectorAll('br').forEach((br) => {
+        br.outerHTML = '<br />';
+      });
+      return div.innerHTML;
+    }
+
+    function buildStandaloneHtmlDocument() {
+      const tocItems = state.chapters.map((c, i) => `<li><a href="#chap-${i + 1}">${escapeHtml(c.title)}</a></li>`).join('\n');
+      const chaptersHtml = state.chapters.map((c, i) => `
+        <section id="chap-${i + 1}" class="chapter">
+          ${c.html}
+        </section>
+      `).join('\n<hr />\n');
+
+      return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>${escapeHtml(state.title)} — ${escapeHtml(state.author)}</title>
+  <style>
+    body { font-family: Georgia, 'Merriweather', serif; background: #FAF6F0; color: #2C1E16; max-width: 760px; margin: 40px auto; padding: 0 24px; line-height: 1.75; }
+    .book-header { text-align: center; border-bottom: 2px solid #C59B27; padding-bottom: 24px; margin-bottom: 32px; }
+    .toc { background: #FFFFFF; padding: 20px 28px; border-radius: 8px; border: 1px solid #E5DCCB; margin-bottom: 36px; }
+    .chapter { background: #FFFFFF; padding: 32px; border-radius: 8px; box-shadow: 0 8px 24px rgba(44,30,22,0.08); margin-bottom: 32px; }
+    blockquote { border-left: 3px solid #C59B27; padding-left: 16px; font-style: italic; color: #4A3528; }
+  </style>
+</head>
+<body>
+  <header class="book-header">
+    <h1>${escapeHtml(state.title)}</h1>
+    <p><em>By ${escapeHtml(state.author)}</em></p>
+  </header>
+  <nav class="toc">
+    <h2>Table of Contents</h2>
+    <ol>${tocItems}</ol>
+  </nav>
+  <main>${chaptersHtml}</main>
+</body>
+</html>`;
+    }
+
+    function exportHtmlBook() {
+      const htmlDoc = buildStandaloneHtmlDocument();
+      const blob = new Blob([htmlDoc], { type: 'text/html;charset=utf-8' });
+      triggerBlobDownload(blob, `${slugify(state.title)}.html`);
+      closeExportModal();
+      showToast('Exported standalone .HTML book!');
+    }
+
+    function exportDocxBook() {
+      const wordHtml = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="utf-8"><title>${escapeHtml(state.title)}</title></head>
+<body style="font-family: Georgia, serif; color: #2C1E16; line-height: 1.65;">
+  <h1>${escapeHtml(state.title)}</h1>
+  <p><i>By ${escapeHtml(state.author)}</i></p>
+  <hr/>
+  ${state.chapters.map((c) => `<div>${c.html}</div><br clear="all" style="page-break-before:always" />`).join('\n')}
+</body>
+</html>`;
+      const blob = new Blob(['\ufeff', wordHtml], { type: 'application/msword;charset=utf-8' });
+      triggerBlobDownload(blob, `${slugify(state.title)}.doc`);
+      closeExportModal();
+      showToast('Exported Word-compatible document!');
+    }
+
+    function triggerBlobDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    // -----------------------------------------------------------------------
+    // BOOTSTRAP
+    // -----------------------------------------------------------------------
+    window.addEventListener('DOMContentLoaded', () => {
+      const savedKey = localStorage.getItem(API_KEY_STORAGE) || '';
+      if (savedKey) {
+        document.getElementById('apiKeyStatusText').textContent = 'Gemini Live';
+      }
+
+      appendChatBubble(
+        'assistant',
+        `Welcome to BookCraft Studio! Highlight any passage to rewrite, expand, or polish—or give me a live design command like "Change body font size to 19px" or "Apply a minimalist dark theme to the cover".`
+      );
+
+      renderAll();
+      renderCoverCanvas();
+      renderImg2PdfGrid();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
